@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "id": "home-assistant",
+  "name": "Home Assistant",
+  "description": "Automatización doméstica",
+  "category": "automation",
+  "status": "active",
+  "homepage": "https://www.home-assistant.io/",
+  "order": 30,
+  "dependencies": {
+    "required": [],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": true
+  },
+  "storage": [
+    {
+      "id": "config",
+      "env": "CONFIG_LOCATION",
+      "class": "config",
+      "preferred": "local",
+      "local": "config",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "internal-backup",
+      "env": "BACKUP_LOCATION",
+      "class": "backup",
+      "preferred": "nas",
+      "local": "backup",
+      "nas": "backups/home-assistant/internal",
+      "network_allowed": true,
+      "write_ids": [
+        {
+          "uid": 65534,
+          "gid": 65534
+        }
+      ],
+      "fallback_mode": "0770"
+    }
+  ],
+  "host_ports": [
+    {
+      "protocol": "tcp",
+      "port": 8123
+    }
+  ],
+  "proxy": {
+    "enabled": true,
+    "host": "host.docker.internal",
+    "port": 8123,
+    "websocket": true,
+    "default_access": "public"
+  },
+  "dns": {
+    "suggested_prefix": "casa"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/home-assistant/README.md"
+  },
+  "health": {
+    "strategy": "hook",
+    "timeout": 600
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh",
+    "healthcheck": "hooks/healthcheck.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": 8123
+  },
+  "credentials": {
+    "mode": "onboarding",
+    "onboarding_note": "Completa el alta del primer usuario desde la interfaz.",
+    "fields": [
+      {
+        "label": "Usuario propuesto",
+        "source": "secret",
+        "key": "HOME_ASSISTANT_USERNAME",
+        "default": "admin",
+        "fallback_config": "admin.user"
+      },
+      {
+        "label": "Contraseña propuesta",
+        "source": "secret",
+        "key": "HOME_ASSISTANT_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

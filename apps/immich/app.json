@@ -1,0 +1,114 @@
+{
+  "schema_version": 2,
+  "id": "immich",
+  "name": "Immich",
+  "description": "Gestión privada de fotografías y vídeos",
+  "category": "media",
+  "status": "active",
+  "homepage": "https://immich.app/",
+  "order": 80,
+  "dependencies": {
+    "required": [
+      "nginx-proxy-manager"
+    ],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": false
+  },
+  "storage": [
+    {
+      "id": "library",
+      "env": "UPLOAD_LOCATION",
+      "class": "bulk",
+      "preferred": "nas",
+      "local": "library",
+      "nas": "immich/library",
+      "network_allowed": true,
+      "write_ids": [
+        {
+          "uid": 65534,
+          "gid": 65534
+        }
+      ],
+      "fallback_mode": "0770"
+    },
+    {
+      "id": "database",
+      "env": "DB_DATA_LOCATION",
+      "class": "database",
+      "preferred": "local",
+      "local": "postgres",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "model-cache",
+      "env": "MODEL_CACHE_LOCATION",
+      "class": "cache",
+      "preferred": "local",
+      "local": "model-cache",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    }
+  ],
+  "host_ports": [],
+  "proxy": {
+    "enabled": true,
+    "host": "immich-server",
+    "port": 2283,
+    "websocket": true,
+    "default_access": "public"
+  },
+  "dns": {
+    "suggested_prefix": "immich"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/immich/README.md"
+  },
+  "health": {
+    "strategy": "compose",
+    "timeout": 900
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": null
+  },
+  "credentials": {
+    "mode": "onboarding",
+    "onboarding_note": "Completa el primer usuario administrador desde la interfaz.",
+    "fields": [
+      {
+        "label": "Correo propuesto",
+        "source": "secret",
+        "key": "IMMICH_ADMIN_EMAIL",
+        "default": "no disponible",
+        "fallback_config": "admin.email"
+      },
+      {
+        "label": "Contraseña propuesta",
+        "source": "secret",
+        "key": "IMMICH_ADMIN_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "id": "nginx-proxy-manager",
+  "name": "Nginx Proxy Manager",
+  "description": "Proxy inverso, HTTPS y certificados",
+  "category": "infrastructure",
+  "status": "active",
+  "homepage": "https://nginxproxymanager.com/",
+  "order": 10,
+  "dependencies": {
+    "required": [],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": false,
+    "dns": false,
+    "backup": true,
+    "restore": true,
+    "host_network": false
+  },
+  "storage": [
+    {
+      "id": "npm-data",
+      "env": "NPM_DATA_LOCATION",
+      "class": "application",
+      "preferred": "local",
+      "local": "npm",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "letsencrypt",
+      "env": "LETSENCRYPT_LOCATION",
+      "class": "certificates",
+      "preferred": "local",
+      "local": "letsencrypt",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "database",
+      "env": "DB_DATA_LOCATION",
+      "class": "database",
+      "preferred": "local",
+      "local": "postgres",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    }
+  ],
+  "host_ports": [
+    {
+      "protocol": "tcp",
+      "port": 80
+    },
+    {
+      "protocol": "tcp",
+      "port": 81
+    },
+    {
+      "protocol": "tcp",
+      "port": 443
+    }
+  ],
+  "proxy": {
+    "enabled": false
+  },
+  "dns": {
+    "suggested_prefix": "proxy"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/nginx-proxy-manager/README.md"
+  },
+  "health": {
+    "strategy": "compose",
+    "timeout": 300
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "pre_apply": "hooks/pre_apply.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": 81
+  },
+  "credentials": {
+    "mode": "generated",
+    "onboarding_note": "Cambia la contraseña desde el panel tras el primer acceso.",
+    "fields": [
+      {
+        "label": "Usuario/correo",
+        "source": "config",
+        "key": "admin.email"
+      },
+      {
+        "label": "Contraseña",
+        "source": "secret",
+        "key": "NPM_ADMIN_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

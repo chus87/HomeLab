@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "recommended": "0.6.0",
+  "provider": {
+    "type": "github_release",
+    "repository": "iib0011/omni-tools",
+    "channel": "stable",
+    "include_prereleases": false
+  },
+  "normalization": {
+    "strip_prefix": "v",
+    "append_suffix": ""
+  },
+  "latest_requires_confirmation": true,
+  "version_env": "OMNITOOLS_VERSION",
+  "images": [
+    {
+      "name": "image-1",
+      "reference": "docker.io/iib0011/omni-tools:{version}",
+      "versioned": true
+    }
+  ],
+  "compatibility": {
+    "minimum_supported": "",
+    "maximum_supported": "",
+    "notes": []
+  }
+}

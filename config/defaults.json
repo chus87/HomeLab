@@ -1,0 +1,21 @@
+{
+  "schema_version": 4,
+  "timezone": "Europe/Madrid",
+  "storage": {
+    "mode": "auto"
+  },
+  "schedules": {
+    "backup_days": [
+      "Tue",
+      "Fri"
+    ],
+    "backup_time": "03:00",
+    "retention": 3,
+    "system_update_day": "Sun",
+    "system_update_time": "04:00"
+  },
+  "backup": {
+    "backend": "filesystem",
+    "verify_after_backup": true
+  }
+}

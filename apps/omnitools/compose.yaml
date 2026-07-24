@@ -1,0 +1,31 @@
+name: omnitools
+
+services:
+  omnitools:
+    image: docker.io/iib0011/omni-tools:${OMNITOOLS_VERSION:-0.6.0}
+    restart: unless-stopped
+    init: true
+    expose:
+      - "80"
+    networks:
+      proxy:
+        aliases:
+          - omnitools
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: local
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}

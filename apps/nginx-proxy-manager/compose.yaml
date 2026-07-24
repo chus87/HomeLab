@@ -1,0 +1,105 @@
+name: nginx-proxy-manager
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  nginx-proxy-manager:
+    image: docker.io/jc21/nginx-proxy-manager:${NPM_VERSION:-2.15.1}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "${NPM_ADMIN_BIND_IP:-0.0.0.0}:${NPM_ADMIN_PORT:-81}:81"
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      DB_POSTGRES_HOST: database
+      DB_POSTGRES_PORT: "5432"
+      DB_POSTGRES_USER: ${DB_USERNAME:?Define DB_USERNAME}
+      DB_POSTGRES_PASSWORD__FILE: /run/secrets/db_password
+      DB_POSTGRES_NAME: ${DB_DATABASE_NAME:?Define DB_DATABASE_NAME}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:?Define INITIAL_ADMIN_EMAIL}
+      INITIAL_ADMIN_PASSWORD__FILE: /run/secrets/admin_password
+      DISABLE_IPV6: ${DISABLE_IPV6:-true}
+      IP_RANGES_FETCH_ENABLED: ${IP_RANGES_FETCH_ENABLED:-true}
+    volumes:
+      - type: bind
+        source: ${NPM_DATA_LOCATION:?Define NPM_DATA_LOCATION}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${LETSENCRYPT_LOCATION:?Define LETSENCRYPT_LOCATION}
+        target: /etc/letsencrypt
+        bind:
+          create_host_path: false
+      - /etc/localtime:/etc/localtime:ro
+    secrets:
+      - db_password
+      - admin_password
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/bin/check-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      proxy:
+        ipv4_address: ${NPM_PROXY_IPV4:-172.30.0.10}
+      npm-internal:
+        ipv4_address: ${NPM_INTERNAL_IPV4:-172.31.0.10}
+    logging: *default-logging
+
+  database:
+    image: docker.io/library/postgres:${POSTGRES_VERSION:-17.10-alpine}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      POSTGRES_USER: ${DB_USERNAME:?Define DB_USERNAME}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB: ${DB_DATABASE_NAME:?Define DB_DATABASE_NAME}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - type: bind
+        source: ${DB_DATA_LOCATION:?Define DB_DATA_LOCATION}
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+      - /etc/localtime:/etc/localtime:ro
+    secrets:
+      - db_password
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    networks:
+      npm-internal:
+        ipv4_address: ${DB_INTERNAL_IPV4:-172.31.0.20}
+    logging: *default-logging
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK_NAME:-proxy}
+  npm-internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${NPM_INTERNAL_SUBNET:-172.31.0.0/24}
+
+secrets:
+  db_password:
+    file: ./.secrets/db_password.txt
+  admin_password:
+    file: ./.secrets/admin_password.txt

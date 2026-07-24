@@ -1,0 +1,50 @@
+name: __APP_ID__
+services:
+  __APP_ID__:
+    image: example.invalid/__APP_ID__:${__APP_ENV___VERSION:?Define __APP_ENV___VERSION}
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      DATABASE_URL: postgresql://app:${DB_PASSWORD:?Define DB_PASSWORD}@database:5432/app
+    volumes:
+      - type: bind
+        source: ${DATA_LOCATION:?Define DATA_LOCATION}
+        target: /data
+        bind:
+          create_host_path: false
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - proxy
+      - internal
+
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    volumes:
+      - type: bind
+        source: ${DATABASE_LOCATION:?Define DATABASE_LOCATION}
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - internal
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}
+  internal:
+    internal: true

@@ -1,0 +1,39 @@
+name: home-assistant
+
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: ghcr.io/home-assistant/home-assistant:${HOME_ASSISTANT_VERSION:-2026.7.3}
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - type: bind
+        source: ${CONFIG_LOCATION:?Define CONFIG_LOCATION}
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BACKUP_LOCATION:?Define BACKUP_LOCATION}
+        target: /backup
+        bind:
+          create_host_path: false
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8123/', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+    logging:
+      driver: local
+      options:
+        max-size: "20m"
+        max-file: "5"

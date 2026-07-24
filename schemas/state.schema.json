@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-installer.invalid/schemas/state.schema.json",
+  "title": "Homelab Installer 3.1 legacy runtime state (import only)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "installed",
+    "managed",
+    "run",
+    "nas"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "installed": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$": {
+          "$ref": "#/$defs/installedApp"
+        }
+      },
+      "additionalProperties": false
+    },
+    "managed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proxy_hosts",
+        "dns_domains"
+      ],
+      "properties": {
+        "proxy_hosts": {
+          "type": "object"
+        },
+        "dns_domains": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "in_progress",
+        "current_app",
+        "steps",
+        "last_success",
+        "last_error"
+      ],
+      "properties": {
+        "in_progress": {
+          "type": "boolean"
+        },
+        "current_app": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "object"
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_success": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "nas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "available",
+        "stopped_apps"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "last_change": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checked_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stopped_apps": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "installedApp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "installed_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "uses_nas": {
+          "type": "boolean"
+        },
+        "module_schema": {
+          "type": "integer"
+        },
+        "module_checksum": {
+          "type": "string"
+        },
+        "storage_paths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "last_backup": {
+          "type": "string"
+        },
+        "last_backup_path": {
+          "type": "string"
+        },
+        "last_backup_id": {
+          "type": "string"
+        },
+        "image_lock": {
+          "type": "object"
+        },
+        "last_restore": {
+          "type": "string"
+        },
+        "last_restore_source": {
+          "type": "string"
+        },
+        "last_restore_version": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,42 @@
+name: lubelogger
+
+services:
+  lubelogger:
+    image: ghcr.io/hargata/lubelogger:${LUBELOGGER_VERSION:-v1.7.0}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      LC_ALL: es_ES.UTF-8
+      LANG: es_ES.UTF-8
+      EnableAuth: "true"
+      UserNameHash: ${LUBELOGGER_USERNAME_HASH:?Define LUBELOGGER_USERNAME_HASH}
+      UserPasswordHash: ${LUBELOGGER_PASSWORD_HASH:?Define LUBELOGGER_PASSWORD_HASH}
+      LUBELOGGER_DOMAIN: https://${LUBELOGGER_DOMAIN:?Define LUBELOGGER_DOMAIN}
+    volumes:
+      - type: bind
+        source: ${DATA_LOCATION:?Define DATA_LOCATION}
+        target: /App/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${KEYS_LOCATION:?Define KEYS_LOCATION}
+        target: /root/.aspnet/DataProtection-Keys
+        bind:
+          create_host_path: false
+      - /etc/localtime:/etc/localtime:ro
+    expose:
+      - "8080"
+    networks:
+      - proxy
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}

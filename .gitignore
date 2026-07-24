@@ -1,0 +1,12 @@
+*.zip
+*.tar.gz
+*.log
+.env
+.env.*
+!.env.example
+secrets/
+credentials.txt
+credenciales.txt
+__pycache__/
+.pytest_cache/
+.DS_Store

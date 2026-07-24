@@ -1,0 +1,20 @@
+# Dependencias runtime exactas para Homelab Installer 4.1.0.
+# Incluye dependencias directas y transitivas. El bootstrap usa --no-deps para
+# impedir que pip resuelva versiones distintas de las declaradas aquí.
+anyio==4.13.0
+attrs==26.1.0
+certifi==2026.5.20
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.28.1
+idna==3.17
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+markdown-it-py==4.2.0
+mdurl==0.1.2
+packaging==25.0
+Pygments==2.20.0
+PyYAML==6.0.3
+referencing==0.37.0
+rich==15.0.0
+rpds-py==2026.5.1

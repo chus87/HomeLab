@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "homelab-installer"
+version = "4.1.0"
+description = "Instalador modular y transaccional para servicios domésticos con Docker Compose"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx==0.28.1",
+  "jsonschema==4.26.0",
+  "packaging==25.0",
+  "PyYAML==6.0.3",
+  "rich==15.0.0",
+]
+
+[project.scripts]
+homelab-python = "homelab.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+exclude = ["compat/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+addopts = "-ra"

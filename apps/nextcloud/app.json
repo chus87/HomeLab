@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "id": "nextcloud",
+  "name": "Nextcloud",
+  "description": "Nube personal y sincronización de archivos",
+  "category": "storage",
+  "status": "active",
+  "homepage": "https://nextcloud.com/",
+  "order": 70,
+  "dependencies": {
+    "required": [
+      "nginx-proxy-manager"
+    ],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": false
+  },
+  "storage": [
+    {
+      "id": "html",
+      "env": "NEXTCLOUD_HTML_LOCATION",
+      "class": "application",
+      "preferred": "local",
+      "local": "html",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [
+        {
+          "uid": 33,
+          "gid": 33
+        }
+      ],
+      "fallback_mode": "0770"
+    },
+    {
+      "id": "user-data",
+      "env": "NEXTCLOUD_DATA_LOCATION",
+      "class": "bulk",
+      "preferred": "nas",
+      "local": "user-files",
+      "nas": "nextcloud/data",
+      "network_allowed": true,
+      "write_ids": [
+        {
+          "uid": 33,
+          "gid": 33
+        }
+      ],
+      "fallback_mode": "0770"
+    },
+    {
+      "id": "database",
+      "env": "DATABASE_LOCATION",
+      "class": "database",
+      "preferred": "local",
+      "local": "database",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    }
+  ],
+  "host_ports": [],
+  "proxy": {
+    "enabled": true,
+    "host": "nextcloud",
+    "port": 80,
+    "websocket": true,
+    "default_access": "public"
+  },
+  "dns": {
+    "suggested_prefix": "cloud"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/nextcloud/README.md"
+  },
+  "health": {
+    "strategy": "compose",
+    "timeout": 900
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "post_domain": "hooks/post_domain.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": null
+  },
+  "credentials": {
+    "mode": "generated",
+    "onboarding_note": "Credenciales administrativas de Nextcloud.",
+    "fields": [
+      {
+        "label": "Usuario",
+        "source": "secret",
+        "key": "NEXTCLOUD_ADMIN_USER",
+        "default": "admin",
+        "fallback_config": "admin.user"
+      },
+      {
+        "label": "Contraseña",
+        "source": "secret",
+        "key": "NEXTCLOUD_ADMIN_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

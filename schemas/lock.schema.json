@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-installer.invalid/schemas/lock.schema.json",
+  "title": "Homelab Installer version lock",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "installer_version",
+    "apps"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 4
+    },
+    "generated_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "installer_version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "apps": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "module_checksum",
+            "images"
+          ],
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "module_checksum": {
+              "type": "string"
+            },
+            "images": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "service",
+                  "reference",
+                  "resolved",
+                  "image_id"
+                ],
+                "properties": {
+                  "service": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "resolved": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "image_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

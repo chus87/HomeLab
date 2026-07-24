@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "recommended": "v1.7.0",
+  "provider": {
+    "type": "github_release",
+    "repository": "hargata/lubelog",
+    "channel": "stable",
+    "include_prereleases": false
+  },
+  "normalization": {
+    "strip_prefix": "",
+    "append_suffix": ""
+  },
+  "latest_requires_confirmation": true,
+  "version_env": "LUBELOGGER_VERSION",
+  "images": [
+    {
+      "name": "image-1",
+      "reference": "ghcr.io/hargata/lubelogger:{version}",
+      "versioned": true
+    }
+  ],
+  "compatibility": {
+    "minimum_supported": "",
+    "maximum_supported": "",
+    "notes": []
+  }
+}

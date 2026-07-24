@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "id": "lubelogger",
+  "name": "LubeLogger",
+  "description": "Historial y mantenimiento de vehículos",
+  "category": "productivity",
+  "status": "active",
+  "homepage": "https://github.com/hargata/lubelog",
+  "order": 50,
+  "dependencies": {
+    "required": [
+      "nginx-proxy-manager"
+    ],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": false
+  },
+  "storage": [
+    {
+      "id": "data",
+      "env": "DATA_LOCATION",
+      "class": "application",
+      "preferred": "local",
+      "local": "app",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "keys",
+      "env": "KEYS_LOCATION",
+      "class": "secrets",
+      "preferred": "local",
+      "local": "keys",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    }
+  ],
+  "host_ports": [],
+  "proxy": {
+    "enabled": true,
+    "host": "lubelogger",
+    "port": 8080,
+    "websocket": true,
+    "default_access": "public"
+  },
+  "dns": {
+    "suggested_prefix": "coches"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/lubelogger/README.md"
+  },
+  "health": {
+    "strategy": "hook",
+    "timeout": 300
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh",
+    "healthcheck": "hooks/healthcheck.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": null
+  },
+  "credentials": {
+    "mode": "generated",
+    "onboarding_note": "Credenciales preparadas por el instalador.",
+    "fields": [
+      {
+        "label": "Usuario",
+        "source": "secret",
+        "key": "LUBELOGGER_USERNAME",
+        "default": "admin",
+        "fallback_config": "admin.user"
+      },
+      {
+        "label": "Contraseña",
+        "source": "secret",
+        "key": "LUBELOGGER_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

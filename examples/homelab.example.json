@@ -1,0 +1,70 @@
+{
+  "schema_version": 4,
+  "user": "usuario",
+  "timezone": "Europe/Madrid",
+  "local_root": "/home/usuario/dockers",
+  "admin": {
+    "user": "admin",
+    "email": "administrador@example.net"
+  },
+  "storage": {
+    "mode": "auto",
+    "active_backend": "unknown",
+    "pinned": false,
+    "nas_mount": "/mnt/nas",
+    "nas_root": "/mnt/nas/dockers",
+    "backup_root": "/mnt/nas/dockers/backups"
+  },
+  "network": {
+    "server_ip": "192.168.1.50",
+    "proxy_name": "proxy",
+    "proxy_subnet": "172.30.0.0/24",
+    "lan_subnet": "192.168.1.0/24"
+  },
+  "duckdns": {
+    "base_domain": "micasa.duckdns.org",
+    "enabled": true
+  },
+  "schedules": {
+    "backup_days": [
+      "Tue",
+      "Fri"
+    ],
+    "backup_time": "03:00",
+    "system_update_day": "Sun",
+    "system_update_time": "04:00",
+    "retention": 3
+  },
+  "apps": {
+    "nginx-proxy-manager": {
+      "selected": true,
+      "version": "recommended",
+      "domain": "",
+      "access": "none"
+    },
+    "pihole": {
+      "selected": true,
+      "version": "recommended",
+      "domain": "pihole.micasa.duckdns.org",
+      "access": "lan"
+    },
+    "immich": {
+      "selected": true,
+      "version": "recommended",
+      "domain": "immich.micasa.duckdns.org",
+      "access": "public"
+    },
+    "nextcloud": {
+      "selected": false,
+      "version": "recommended",
+      "domain": "",
+      "access": "none"
+    }
+  },
+  "backup": {
+    "backend": "filesystem",
+    "restic_repository": "",
+    "restic_password_file": "",
+    "verify_after_backup": true
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "id": "__APP_ID__",
+  "name": "__APP_NAME__",
+  "description": "Módulo borrador",
+  "category": "other",
+  "status": "draft",
+  "homepage": "https://example.invalid/",
+  "order": 500,
+  "dependencies": {
+    "required": [],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": false,
+    "host_network": false
+  },
+  "storage": [
+    {
+      "id": "data",
+      "env": "DATA_LOCATION",
+      "class": "application",
+      "preferred": "local",
+      "local": "app",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "database",
+      "env": "DATABASE_LOCATION",
+      "class": "database",
+      "preferred": "local",
+      "local": "database",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0700"
+    }
+  ],
+  "host_ports": [],
+  "proxy": {
+    "enabled": true,
+    "host": "__APP_ID__",
+    "port": 8080,
+    "scheme": "http",
+    "websocket": false,
+    "default_access": "lan"
+  },
+  "dns": {
+    "suggested_prefix": "__APP_ID__"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "offline"
+  },
+  "restore": {
+    "supported": false,
+    "documentation": "docs/BACKUP-RESTORE.md"
+  },
+  "health": {
+    "strategy": "compose",
+    "timeout": 300
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "backup": "hooks/backup.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": null
+  },
+  "credentials": {
+    "mode": "none",
+    "fields": [],
+    "onboarding_note": "Completa esta sección al integrar la aplicación."
+  }
+}

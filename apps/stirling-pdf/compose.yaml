@@ -1,0 +1,70 @@
+name: stirling-pdf
+
+services:
+  stirling-pdf:
+    image: docker.io/stirlingtools/stirling-pdf:${STIRLING_PDF_VERSION:-2.14.2}
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      DISABLE_ADDITIONAL_FEATURES: "false"
+      SECURITY_ENABLELOGIN: "true"
+      SECURITY_LOGINMETHOD: normal
+      SECURITY_INITIALLOGIN_USERNAME: ${STIRLING_ADMIN_USERNAME:?Define STIRLING_ADMIN_USERNAME}
+      SECURITY_INITIALLOGIN_PASSWORD: ${STIRLING_ADMIN_PASSWORD:?Define STIRLING_ADMIN_PASSWORD}
+      SYSTEM_DEFAULTLOCALE: ${STIRLING_LOCALE:-es-ES}
+      SYSTEM_ROOTURIPATH: /
+      SYSTEM_FRONTENDURL: https://${STIRLING_PDF_DOMAIN:?Define STIRLING_PDF_DOMAIN}
+      SYSTEM_GOOGLEVISIBILITY: "false"
+      SYSTEM_ENABLEANALYTICS: "false"
+      SHOW_SURVEY: "false"
+      SYSTEMFILEUPLOADLIMIT: ${STIRLING_MAX_UPLOAD:-2000MB}
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: ${STIRLING_MAX_UPLOAD:-2000MB}
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: ${STIRLING_MAX_UPLOAD:-2000MB}
+    volumes:
+      - type: bind
+        source: ${CONFIG_LOCATION:?Define CONFIG_LOCATION}
+        target: /configs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${LOGS_LOCATION:?Define LOGS_LOCATION}
+        target: /logs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PIPELINE_LOCATION:?Define PIPELINE_LOCATION}
+        target: /pipeline
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CUSTOM_FILES_LOCATION:?Define CUSTOM_FILES_LOCATION}
+        target: /customFiles
+        bind:
+          create_host_path: false
+      - /etc/localtime:/etc/localtime:ro
+    expose:
+      - "8080"
+    networks:
+      proxy:
+        aliases:
+          - stirling-pdf
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/info/status | grep -q 'UP'"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    stop_grace_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}

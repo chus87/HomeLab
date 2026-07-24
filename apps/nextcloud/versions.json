@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "recommended": "34.0.1-apache",
+  "provider": {
+    "type": "github_release",
+    "repository": "nextcloud-releases/server",
+    "channel": "stable",
+    "include_prereleases": false
+  },
+  "normalization": {
+    "strip_prefix": "v",
+    "append_suffix": "-apache"
+  },
+  "latest_requires_confirmation": true,
+  "version_env": "NEXTCLOUD_VERSION",
+  "images": [
+    {
+      "name": "image-1",
+      "reference": "docker.io/library/nextcloud:{version}",
+      "versioned": true
+    },
+    {
+      "name": "image-2",
+      "reference": "docker.io/library/mariadb:11.8.8",
+      "versioned": false
+    },
+    {
+      "name": "image-3",
+      "reference": "docker.io/library/redis:8.2.7-alpine",
+      "versioned": false
+    }
+  ],
+  "compatibility": {
+    "minimum_supported": "",
+    "maximum_supported": "",
+    "notes": []
+  }
+}

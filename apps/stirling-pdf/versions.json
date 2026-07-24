@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "recommended": "2.14.2",
+  "provider": {
+    "type": "github_release",
+    "repository": "Stirling-Tools/Stirling-PDF",
+    "channel": "stable",
+    "include_prereleases": false
+  },
+  "normalization": {
+    "strip_prefix": "v",
+    "append_suffix": ""
+  },
+  "latest_requires_confirmation": true,
+  "version_env": "STIRLING_PDF_VERSION",
+  "images": [
+    {
+      "name": "image-1",
+      "reference": "docker.io/stirlingtools/stirling-pdf:{version}",
+      "versioned": true
+    }
+  ],
+  "compatibility": {
+    "minimum_supported": "",
+    "maximum_supported": "",
+    "notes": []
+  }
+}

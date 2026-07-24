@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "recommended": "2.15.1",
+  "provider": {
+    "type": "github_release",
+    "repository": "NginxProxyManager/nginx-proxy-manager",
+    "channel": "stable",
+    "include_prereleases": false
+  },
+  "normalization": {
+    "strip_prefix": "v",
+    "append_suffix": ""
+  },
+  "latest_requires_confirmation": true,
+  "version_env": "NPM_VERSION",
+  "images": [
+    {
+      "name": "image-1",
+      "reference": "docker.io/jc21/nginx-proxy-manager:{version}",
+      "versioned": true
+    },
+    {
+      "name": "image-2",
+      "reference": "docker.io/library/postgres:17.10-alpine",
+      "versioned": false
+    }
+  ],
+  "compatibility": {
+    "minimum_supported": "",
+    "maximum_supported": "",
+    "notes": []
+  }
+}

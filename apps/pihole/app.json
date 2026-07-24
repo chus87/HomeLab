@@ -1,0 +1,109 @@
+{
+  "schema_version": 2,
+  "id": "pihole",
+  "name": "Pi-hole",
+  "description": "DNS local y bloqueo de publicidad",
+  "category": "infrastructure",
+  "status": "active",
+  "homepage": "https://pi-hole.net/",
+  "order": 20,
+  "dependencies": {
+    "required": [],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": true
+  },
+  "storage": [
+    {
+      "id": "config",
+      "env": "PIHOLE_CONFIG_PATH",
+      "class": "config",
+      "preferred": "local",
+      "local": "etc-pihole",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "dnsmasq",
+      "env": "PIHOLE_DNSMASQ_PATH",
+      "class": "config",
+      "preferred": "local",
+      "local": "etc-dnsmasq.d",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    }
+  ],
+  "host_ports": [
+    {
+      "protocol": "tcp",
+      "port": 53
+    },
+    {
+      "protocol": "udp",
+      "port": 53
+    },
+    {
+      "protocol": "tcp",
+      "port": 8081
+    }
+  ],
+  "proxy": {
+    "enabled": true,
+    "host": "host.docker.internal",
+    "port": 8081,
+    "websocket": true,
+    "default_access": "lan"
+  },
+  "dns": {
+    "suggested_prefix": "pihole"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/pihole/README.md"
+  },
+  "health": {
+    "strategy": "hook",
+    "timeout": 300
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "pre_apply": "hooks/pre_apply.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh",
+    "healthcheck": "hooks/healthcheck.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": 8081
+  },
+  "credentials": {
+    "mode": "generated",
+    "onboarding_note": "El usuario de administración es admin.",
+    "fields": [
+      {
+        "label": "Usuario",
+        "source": "literal",
+        "key": "admin"
+      },
+      {
+        "label": "Contraseña",
+        "source": "secret",
+        "key": "PIHOLE_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

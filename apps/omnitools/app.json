@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "id": "omnitools",
+  "name": "OmniTools",
+  "description": "Herramientas web de propósito general",
+  "category": "utilities",
+  "status": "active",
+  "homepage": "https://omnitools.app/",
+  "order": 40,
+  "dependencies": {
+    "required": [
+      "nginx-proxy-manager"
+    ],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": false
+  },
+  "storage": [],
+  "host_ports": [],
+  "proxy": {
+    "enabled": true,
+    "host": "omnitools",
+    "port": 80,
+    "websocket": false,
+    "default_access": "lan"
+  },
+  "dns": {
+    "suggested_prefix": "herramientas"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "metadata-only"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/omnitools/README.md"
+  },
+  "health": {
+    "strategy": "compose",
+    "timeout": 180
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": null
+  },
+  "credentials": {
+    "mode": "none",
+    "onboarding_note": "Esta aplicación no genera credenciales propias.",
+    "fields": []
+  }
+}

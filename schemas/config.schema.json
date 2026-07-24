@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-installer.invalid/schemas/config.schema.json",
+  "title": "Homelab Installer configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "user",
+    "timezone",
+    "local_root",
+    "admin",
+    "storage",
+    "backup",
+    "network",
+    "duckdns",
+    "schedules",
+    "apps"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 4
+    },
+    "user": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "local_root": {
+      "$ref": "#/$defs/absolutePath"
+    },
+    "admin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user",
+        "email"
+      ],
+      "properties": {
+        "user": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "active_backend",
+        "pinned",
+        "nas_mount",
+        "nas_root",
+        "backup_root"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "auto",
+            "local",
+            "hybrid"
+          ]
+        },
+        "active_backend": {
+          "enum": [
+            "unknown",
+            "local",
+            "nas"
+          ]
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "nas_mount": {
+          "type": "string"
+        },
+        "nas_root": {
+          "type": "string"
+        },
+        "backup_root": {
+          "type": "string"
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server_ip",
+        "proxy_name",
+        "proxy_subnet",
+        "lan_subnet"
+      ],
+      "properties": {
+        "server_ip": {
+          "type": "string"
+        },
+        "proxy_name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$"
+        },
+        "proxy_subnet": {
+          "type": "string"
+        },
+        "lan_subnet": {
+          "type": "string"
+        }
+      }
+    },
+    "duckdns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_domain",
+        "enabled"
+      ],
+      "properties": {
+        "base_domain": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "schedules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backup_days",
+        "backup_time",
+        "system_update_day",
+        "system_update_time",
+        "retention"
+      ],
+      "properties": {
+        "backup_days": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat",
+              "Sun"
+            ]
+          }
+        },
+        "backup_time": {
+          "$ref": "#/$defs/time"
+        },
+        "system_update_day": {
+          "enum": [
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat",
+            "Sun"
+          ]
+        },
+        "system_update_time": {
+          "$ref": "#/$defs/time"
+        },
+        "retention": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "apps": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$": {
+          "$ref": "#/$defs/appConfig"
+        }
+      },
+      "additionalProperties": false
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend",
+        "restic_repository",
+        "restic_password_file",
+        "verify_after_backup"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "filesystem",
+            "restic"
+          ]
+        },
+        "restic_repository": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "restic_password_file": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "verify_after_backup": {
+          "type": "boolean"
+        }
+      }
+    },
+    "migration": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "absolutePath": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "appConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected"
+      ],
+      "properties": {
+        "selected": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "domain": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "access": {
+          "enum": [
+            "public",
+            "lan",
+            "none"
+          ]
+        },
+        "uses_nas": {
+          "type": "boolean"
+        },
+        "storage_paths": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$": {
+              "$ref": "#/$defs/absolutePath"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+}

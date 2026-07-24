@@ -1,0 +1,35 @@
+name: pihole
+
+services:
+  pihole:
+    container_name: pihole
+    image: docker.io/pihole/pihole:${PIHOLE_VERSION:-2026.07.2}
+    hostname: ${PIHOLE_HOSTNAME:-pihole}
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?Define PIHOLE_PASSWORD}
+      FTLCONF_webserver_port: "${PIHOLE_WEB_PORT:-8081},[::]:${PIHOLE_WEB_PORT:-8081}"
+      FTLCONF_dns_upstreams: "${PIHOLE_DNS_UPSTREAMS:-1.1.1.1;1.0.0.1}"
+      FTLCONF_dns_listeningMode: "${PIHOLE_DNS_LISTENING_MODE:-LOCAL}"
+      FTLCONF_misc_etc_dnsmasq_d: "true"
+    volumes:
+      - type: bind
+        source: ${PIHOLE_CONFIG_PATH:?Define PIHOLE_CONFIG_PATH}
+        target: /etc/pihole
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PIHOLE_DNSMASQ_PATH:?Define PIHOLE_DNSMASQ_PATH}
+        target: /etc/dnsmasq.d
+        bind:
+          create_host_path: false
+    cap_add:
+      - NET_ADMIN
+    stop_grace_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: "20m"
+        max-file: "5"

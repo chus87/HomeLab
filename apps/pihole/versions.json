@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "recommended": "2026.07.2",
+  "provider": {
+    "type": "github_release",
+    "repository": "pi-hole/docker-pi-hole",
+    "channel": "stable",
+    "include_prereleases": false
+  },
+  "normalization": {
+    "strip_prefix": "",
+    "append_suffix": ""
+  },
+  "latest_requires_confirmation": true,
+  "version_env": "PIHOLE_VERSION",
+  "images": [
+    {
+      "name": "image-1",
+      "reference": "docker.io/pihole/pihole:{version}",
+      "versioned": true
+    }
+  ],
+  "compatibility": {
+    "minimum_supported": "",
+    "maximum_supported": "",
+    "notes": []
+  }
+}

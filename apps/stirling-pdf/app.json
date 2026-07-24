@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "id": "stirling-pdf",
+  "name": "Stirling-PDF",
+  "description": "Herramientas y edición de PDF",
+  "category": "utilities",
+  "status": "active",
+  "homepage": "https://www.stirlingpdf.com/",
+  "order": 60,
+  "dependencies": {
+    "required": [
+      "nginx-proxy-manager"
+    ],
+    "optional": []
+  },
+  "capabilities": {
+    "proxy": true,
+    "dns": true,
+    "backup": true,
+    "restore": true,
+    "host_network": false
+  },
+  "storage": [
+    {
+      "id": "configs",
+      "env": "CONFIG_LOCATION",
+      "class": "config",
+      "preferred": "local",
+      "local": "configs",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "logs",
+      "env": "LOGS_LOCATION",
+      "class": "logs",
+      "preferred": "local",
+      "local": "logs",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "pipeline",
+      "env": "PIPELINE_LOCATION",
+      "class": "config",
+      "preferred": "local",
+      "local": "pipeline",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    },
+    {
+      "id": "custom",
+      "env": "CUSTOM_FILES_LOCATION",
+      "class": "config",
+      "preferred": "local",
+      "local": "customFiles",
+      "nas": "",
+      "network_allowed": false,
+      "write_ids": [],
+      "fallback_mode": "0750"
+    }
+  ],
+  "host_ports": [],
+  "proxy": {
+    "enabled": true,
+    "host": "stirling-pdf",
+    "port": 8080,
+    "websocket": true,
+    "default_access": "lan"
+  },
+  "dns": {
+    "suggested_prefix": "pdf"
+  },
+  "backup": {
+    "supported": true,
+    "consistency": "quiesced"
+  },
+  "restore": {
+    "supported": true,
+    "documentation": "apps/stirling-pdf/README.md"
+  },
+  "health": {
+    "strategy": "compose",
+    "timeout": 600
+  },
+  "hooks": {
+    "configure": "hooks/configure.sh",
+    "backup": "hooks/backup.sh",
+    "restore": "hooks/restore.sh"
+  },
+  "access": {
+    "protocol": "http",
+    "direct_port": null
+  },
+  "credentials": {
+    "mode": "generated",
+    "onboarding_note": "Credenciales administrativas de Stirling-PDF.",
+    "fields": [
+      {
+        "label": "Usuario",
+        "source": "secret",
+        "key": "STIRLING_USERNAME",
+        "default": "admin",
+        "fallback_config": "admin.user"
+      },
+      {
+        "label": "Contraseña",
+        "source": "secret",
+        "key": "STIRLING_PASSWORD",
+        "default": "no disponible"
+      }
+    ]
+  }
+}

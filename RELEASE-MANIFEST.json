@@ -1,0 +1,1466 @@
+{
+  "schema_version": 1,
+  "project": "homelab-installer",
+  "version": "4.1.0",
+  "source_date_epoch": 1767225600,
+  "files": [
+    {
+      "path": ".editorconfig",
+      "sha256": "391127424dfbf3815178b87b25a8f8352b3f94923234bf1e72532f1e8b1dd16d",
+      "size": 213,
+      "mode": "0o644"
+    },
+    {
+      "path": ".github/workflows/validate.yml",
+      "sha256": "6c9b295ba18b33ba801b6d581236183d449d4dd0ce1c3483ede735d5522808a3",
+      "size": 902,
+      "mode": "0o644"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "4910013bee6e7bd1f09a5248ce98d5e86285f10e33294ecbc1c6fb5b33962af2",
+      "size": 127,
+      "mode": "0o644"
+    },
+    {
+      "path": ".shellcheckrc",
+      "sha256": "7eb998b9767225d73d919e6aa0f548df3e6b7d4cf44f9b863e26c54363b07f06",
+      "size": 44,
+      "mode": "0o644"
+    },
+    {
+      "path": ".yamllint",
+      "sha256": "239c720cf3e3f73c6ee3e97fa1747d0f1c4c5a88211f91af35455a9d1eb786bc",
+      "size": 194,
+      "mode": "0o644"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "2b7fea350a4f5c43b1c2ddc9ce1dffe5da743b21a0d6916940e273983cc43a72",
+      "size": 1510,
+      "mode": "0o644"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "sha256": "948165cc4d22efb1d38fb53d573d33901fc120bbfc019df590c8b6a127646d39",
+      "size": 1349,
+      "mode": "0o644"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "550d874016d9d2a8984917353b356a50054c26c9c65126ce2bb90aeb7efc11c9",
+      "size": 1087,
+      "mode": "0o644"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "a19c720d18680f867769f2516dd47e3979d13b18b424b3a47f21a7342337b505",
+      "size": 2419,
+      "mode": "0o644"
+    },
+    {
+      "path": "README.md",
+      "sha256": "5a779d4172c547b6bdd2c8e075a4bdca826c771214bef365dace305cb82264ee",
+      "size": 3759,
+      "mode": "0o644"
+    },
+    {
+      "path": "SECURITY.md",
+      "sha256": "f944710355e3c2183d38381c6503df6a9ad5eb5dfe348964145a8db0cf52a509",
+      "size": 948,
+      "mode": "0o644"
+    },
+    {
+      "path": "VERSION",
+      "sha256": "3b10b6ad566eadbcacadb33c591f1ec629593d6adf47442e56e0f61996829ef7",
+      "size": 6,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/home-assistant/README.md",
+      "sha256": "9f35dd4c1ff07ec25f0d2fcef88dbaf8304645d9ae150328aa6963803ad532bb",
+      "size": 615,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/home-assistant/app.json",
+      "sha256": "aae2465ff18373916ea96dce6bf86cc593c62841913f714e1d9b1c675c8e1e5a",
+      "size": 2301,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/home-assistant/compose.yaml",
+      "sha256": "f2a14ad0ac5bf0dee1c83b63c57d62917b629e1e9026251476753a7d2682be95",
+      "size": 1026,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/home-assistant/hooks/backup.sh",
+      "sha256": "b57a5eeae34edfd2e6703bd3f066ca63957b381089dafd3a5c5e5ddd294f3eaa",
+      "size": 297,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/home-assistant/hooks/configure.sh",
+      "sha256": "8b999ade90cd543d8807075d026f6ace0821bb6bb2050c489d7b5c3c0d8ac6ce",
+      "size": 1061,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/home-assistant/hooks/healthcheck.sh",
+      "sha256": "0ffae284a46f609f32694da15204813f9b4f6310a6be3f633cfc973f33c70e4a",
+      "size": 117,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/home-assistant/hooks/restore.sh",
+      "sha256": "ad515577fbccefe9d5344b68501a9741f1c60264870f5443c32da0b6b87cbd3f",
+      "size": 269,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/home-assistant/nginx-advanced.conf",
+      "sha256": "7b371346a00e8a2a4be96554859b924d29d0f0170ea901a9a3e1fb3fcd178a23",
+      "size": 147,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/home-assistant/versions.json",
+      "sha256": "1782a7f0e5d99a4de1dee25aefe1cab93ec567ac1b5a042e7746171563d7c243",
+      "size": 612,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/immich/README.md",
+      "sha256": "29687fbe73112cd54fa876cbc44bceee4a30b989aee0492e231759b3db7cb984",
+      "size": 642,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/immich/app.json",
+      "sha256": "61305868a2e2ad24adffa25cb450b4e27fe73c2ceafc7205729a3db11bd85913",
+      "size": 2455,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/immich/compose.yaml",
+      "sha256": "0f0625f07f2a7f17fa401dc31e1df789fe406bb897d7a47e8fb669a740985343",
+      "size": 2421,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/immich/hooks/backup.sh",
+      "sha256": "4530091e06107dc9731bc15fd18f6271cfc54931660a054d0c12b28366c795f5",
+      "size": 759,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/immich/hooks/configure.sh",
+      "sha256": "3efb82d5c0b7defd9d4a9debe76fbf95e1e9a17a08cc6035daaf8d28ae9798e1",
+      "size": 748,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/immich/hooks/restore.sh",
+      "sha256": "c2d3e5e41bda2a561ef1ce3c61ee710658bba186c8cb3ae945b785e96e2ce388",
+      "size": 730,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/immich/nginx-advanced.conf",
+      "sha256": "47620172441970d473aac8f6d9fc3eb464b08862f70af59020d221e6c96274d7",
+      "size": 143,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/immich/versions.json",
+      "sha256": "bb0f9b75479053d303b796dd30ecb683838ce239c6081ecd921c3abc247e5e14",
+      "size": 1135,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/lubelogger/README.md",
+      "sha256": "5937b212471c7ac71e42c62232d089ddf587dc1ffcb111b609982ad9b71c2fd1",
+      "size": 579,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/lubelogger/app.json",
+      "sha256": "d92b34b338cff630c4104cfd85db1509543a5efe956da236aada0c23b36341c7",
+      "size": 2116,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/lubelogger/compose.yaml",
+      "sha256": "c6cc59d45e5fcbbfd2d4ac73b115c98f1c0a011f857e1eaeec66363eb8978729",
+      "size": 1152,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/lubelogger/hooks/backup.sh",
+      "sha256": "bff608c894dc889ad742fb66200aef11fe0d01b731c64d01c5a50c1fb262235e",
+      "size": 348,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/lubelogger/hooks/configure.sh",
+      "sha256": "1f51233bdfbcea9a620868f3306fd95a0559c439306c455d9b382790b945f33c",
+      "size": 940,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/lubelogger/hooks/healthcheck.sh",
+      "sha256": "99910fd06024474d7ef38d2eeaa8e611afb7726e1b7be12f08da6d43ac8e8706",
+      "size": 141,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/lubelogger/hooks/restore.sh",
+      "sha256": "c45dd6fd3ffe18f992a569b052e686bf17979cf55b1d464aac1aafe6954d875e",
+      "size": 334,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/lubelogger/nginx-advanced.conf",
+      "sha256": "cce211c47c915480f928cee39c7291aa0a9070f0b4c280397c63c9f8140cb369",
+      "size": 127,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/lubelogger/versions.json",
+      "sha256": "6db6f4c69904837ff9727ce7fd00dca3ed7912b9fab0f7bc3238703260023aa1",
+      "size": 591,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nextcloud/README.md",
+      "sha256": "0d1feafaa5d8cb1bcdeff2c8630351c75b9bbea61efc01140914696e841233fe",
+      "size": 655,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nextcloud/app.json",
+      "sha256": "c927f60f5b8d0120fa9e23e68b54d99132d1bc9962e76b004c736ddc45638b50",
+      "size": 2536,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nextcloud/compose.yaml",
+      "sha256": "e18340ee6faa3dddf47ff0e5ac027872b198c11249f0e10f2e6bbe4a0c9fa235",
+      "size": 4228,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nextcloud/hooks/backup.sh",
+      "sha256": "f300e84fb3ad42bed16c68a40f44963423c2109503aba97c2645e537a5e21299",
+      "size": 1059,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nextcloud/hooks/configure.sh",
+      "sha256": "433f322e691a39558877d40e363233154ea5739666e41a24ead24e93d4ee04f0",
+      "size": 1299,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nextcloud/hooks/post_domain.sh",
+      "sha256": "6acf0633ccdc8970a8ac11de89784debe1df0997ad6bfbfe92b1829925716191",
+      "size": 699,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nextcloud/hooks/restore.sh",
+      "sha256": "2d920acef46686d312b064266ffba0db32d121f6c6169298ced9e206d9fef964",
+      "size": 1840,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nextcloud/nginx-advanced.conf",
+      "sha256": "2d7885b8c116f176b71a2ad72daa85c2d19b020ee7fbe2c5320961dbe309fdeb",
+      "size": 333,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nextcloud/versions.json",
+      "sha256": "2f2b24a684bb01b16d1872665c11a6ef9ae0799879111e9a469b3f2b1d69e6e4",
+      "size": 856,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/README.md",
+      "sha256": "1f73f34746f9d486bc66b64bf827c06c3b5f5392bd0994c5927be52ea0400670",
+      "size": 669,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/app.json",
+      "sha256": "8b1a13660da3e2cdaff0f9c9eb95a4c7142c1a8e7c01cfeed292a423fb186e8f",
+      "size": 2406,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/compose.yaml",
+      "sha256": "b414fbd1ad61c56052d5cd606ab9ed715347d5fe1edca003756b652afbadd1b2",
+      "size": 3064,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/hooks/backup.sh",
+      "sha256": "9dc4a1280e45d6d0ec578f3497bd578a29dcf499327c19e96e2264ff64ab52a1",
+      "size": 680,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/hooks/configure.sh",
+      "sha256": "43147baacf7f85493ab8ede18e67fb45349964c6094ed8ad13698fde89823efd",
+      "size": 1258,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/hooks/pre_apply.sh",
+      "sha256": "524ca6f269b6f1abfb447de3abb51efc44c9e25ec0c87f71e1e51cac2308d21f",
+      "size": 375,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/hooks/restore.sh",
+      "sha256": "298941e08b2af6bf94ce3f58330e988031a68b4616cbc63b9f595e395f75f57a",
+      "size": 743,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/nginx-proxy-manager/versions.json",
+      "sha256": "6bab454956fb7967940fbf4284c07b9fbd2bd55754823739d67cf4f6c788d30b",
+      "size": 740,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/omnitools/README.md",
+      "sha256": "9a10f1763b4ad963a2c3fccf4b0e9b47ee1f84b4fc62271396a6ab13d9d9f5f4",
+      "size": 483,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/omnitools/app.json",
+      "sha256": "f9612c7cfa61eab5da518042ce49cddc7c9a4cd229bfc8dd3f0f8daefdfe68b8",
+      "size": 1242,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/omnitools/compose.yaml",
+      "sha256": "d1619e5fff783123753bfe5073574ba3de7a3b1ef183ad3d41ca96f1424150b4",
+      "size": 632,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/omnitools/hooks/backup.sh",
+      "sha256": "30d4e99ce0734ac54e6b7616da591f0699a607f58629b906a2442a2311bf8beb",
+      "size": 208,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/omnitools/hooks/configure.sh",
+      "sha256": "63393a1ec4298f76d719181267fc5be071aff325d345cd471736b43e59f4ea1c",
+      "size": 294,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/omnitools/hooks/restore.sh",
+      "sha256": "f38f54c22ff5731020bb8b0cad79afccf3f4fc9e9b15a21f0791c7515ab25a1b",
+      "size": 122,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/omnitools/nginx-advanced.conf",
+      "sha256": "302fc6ed254873876ba5391e11ffb5b3a1bd69224b5698415df6c0fe7e8d895c",
+      "size": 39,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/omnitools/versions.json",
+      "sha256": "faa763822a09aca7f1056b0a09b6f8c799dca7bb3798bd60d5b85d1171ce01c2",
+      "size": 595,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/pihole/README.md",
+      "sha256": "313f07c4ec7baf3735f2f8bf591c27f43a385a3f4370ca113fac6fc316ea4eb4",
+      "size": 587,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/pihole/app.json",
+      "sha256": "ac4872c2014d9d997e52fae154ed5e11e2fec28e3186449ac15404555a1d96ee",
+      "size": 2205,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/pihole/compose.yaml",
+      "sha256": "68f2f222343d8d07c9b6be609d67e36da635dfb90df769e5ae2bf521ed8d977e",
+      "size": 1107,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/pihole/hooks/backup.sh",
+      "sha256": "42009d951d1f15f9e98b95ab5642bba7d3e59af08abddfdf632dcccba10beb45",
+      "size": 374,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/pihole/hooks/configure.sh",
+      "sha256": "a240dd8d990f64ac3244cb783851eefa1f82b8a2a141236199815f9ba194df18",
+      "size": 614,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/pihole/hooks/healthcheck.sh",
+      "sha256": "9ff6358f2979958d487c3025e6096dd3725a653c08cc8c8d27e254a690631775",
+      "size": 131,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/pihole/hooks/pre_apply.sh",
+      "sha256": "685a9ae45d2beff40535d0020df4a91d55708eb950329b3472ff190d2f4a684a",
+      "size": 705,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/pihole/hooks/restore.sh",
+      "sha256": "4d4e4d20a8946208fd8f242d20905f26dd86d6adf04188c54de5bed07fb0a54b",
+      "size": 360,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/pihole/nginx-advanced.conf",
+      "sha256": "9c8213dca38b18beffe724e986dfca7f8178a90d65522db2b9a18b8a2b7b2789",
+      "size": 21,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/pihole/versions.json",
+      "sha256": "2d4a3406287b0f7b42c97ef507bb78fef23f689d06744616a91ff0054cde0189",
+      "size": 594,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/stirling-pdf/README.md",
+      "sha256": "7a73444611127c506635c75aaecb29946573aaf1fe01742cd81dba2feb910d9f",
+      "size": 671,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/stirling-pdf/app.json",
+      "sha256": "36b7ed13fbffded8433e6eef28fec7ec59a99cfdcca8f096f809e0292245aa25",
+      "size": 2571,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/stirling-pdf/compose.yaml",
+      "sha256": "9956eb8ea6cf449d73bcc34e8d883da7f1d71709df639d903f78174916cf0809",
+      "size": 2216,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/stirling-pdf/hooks/backup.sh",
+      "sha256": "a117ff1391f285b8ec284ab198fa7732ebcbdaaf3ae732bbf6084e403ac4c597",
+      "size": 431,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/stirling-pdf/hooks/configure.sh",
+      "sha256": "194b51c3e2ab0c6d3b0e0e24bab5bd40c4cbac25aae2c9dba674d8cf63c71329",
+      "size": 963,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/stirling-pdf/hooks/restore.sh",
+      "sha256": "5b71d4a1d1952c7ce63b963ece79e3fd37069405543f1b2fc2233940724ad0b5",
+      "size": 431,
+      "mode": "0o755"
+    },
+    {
+      "path": "apps/stirling-pdf/nginx-advanced.conf",
+      "sha256": "b3b661e24a4f1951181dcde66b98742a6ff019ef4160182abbcbcda8774f7b13",
+      "size": 147,
+      "mode": "0o644"
+    },
+    {
+      "path": "apps/stirling-pdf/versions.json",
+      "sha256": "577bb88fea1f61a4c13a0ffd1656b7b07ce3a3ab7681f22a6250045220b694b3",
+      "size": 616,
+      "mode": "0o644"
+    },
+    {
+      "path": "bootstrap.sh",
+      "sha256": "d68b616db818f1ffb34d6bf28359e1227356d8b7163ea29c7862a6e81232351d",
+      "size": 876,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/homelab-legacy.sh",
+      "sha256": "585e0337446339c1cf580db9553000c42e2763668c5f9873c03466ef24647d97",
+      "size": 2429,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/apps.sh",
+      "sha256": "752948dbfc2cd8b7225efd8bae22e7230edfc74dffbeb6035834fbd55bc1b640",
+      "size": 15745,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/backup-api.sh",
+      "sha256": "499bd59ed5ef794ef82a408968db104e15a3e014b45d6e4829845e7400532866",
+      "size": 3176,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/backup.sh",
+      "sha256": "84020a477b9f0945d40166f3008d4eaa68c28d5daaf601a06805f9ab1978c252",
+      "size": 11659,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/catalog.sh",
+      "sha256": "383eaf6d957365d1a4c7416cfd20284368d8bf7987ad30d775a46dc10759e823",
+      "size": 7237,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/config-cli.sh",
+      "sha256": "309efdcde63c6bf1fd281d05adcdf4a9dbe42d17b89d685aeeb96c15cbd96d37",
+      "size": 814,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/core.sh",
+      "sha256": "b8862d2b0df1687a1bcc969894095d52e2d048d8da466990c29d7db97a4febe6",
+      "size": 12719,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/docker.sh",
+      "sha256": "29940b2d387b4eda74df506577e73535953366b58bee8f68a478e23f3b9366d6",
+      "size": 5163,
+      "mode": "0o644"
+    },
+    {
+      "path": "compat/v31/lib/docs.sh",
+      "sha256": "9fc710418c9df6c3c59d5166b2a4f8cf17adb2bd146e0cc689d50e020030c705",
+      "size": 164,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/doctor.sh",
+      "sha256": "f72ca82013d83de31b8265de95ffadae8fc1c77528e74328f95dc02cf3ab88db",
+      "size": 8051,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/domains.sh",
+      "sha256": "d904be585487dc2bf78adc8701236b616e6e75e128ad4e24884ae289456c2508",
+      "size": 17240,
+      "mode": "0o644"
+    },
+    {
+      "path": "compat/v31/lib/hook-api.sh",
+      "sha256": "e0403ec5f9cd8a6983c32ce7fea49c3d01d056d5d11a4e23f51db1b7924c5a12",
+      "size": 2747,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/internal.sh",
+      "sha256": "f547ef9dcb76d48a9edad5a9652541f748b254365f59eb2e141be85b6e492d87",
+      "size": 3551,
+      "mode": "0o644"
+    },
+    {
+      "path": "compat/v31/lib/restore.sh",
+      "sha256": "3f06c6e4cbc5dfc6804598a8ecdf731e800de81bae9e913e14918d9380d57e45",
+      "size": 5741,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/self.sh",
+      "sha256": "63da2a1de31bf20e3c826ce82d3d2cdd73637f47dcb65426f927aef05c095b61",
+      "size": 4917,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/state.sh",
+      "sha256": "2018b363ccf83bf8bf44c273bb69ad03a0232661796beb17ab0f3a29cf049deb",
+      "size": 9978,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/storage.sh",
+      "sha256": "4d178fd0c6aabba51e62a982d990a572ffbfc2d875a49f7c79f22435aa797e2e",
+      "size": 10888,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/systemd.sh",
+      "sha256": "420304583601e6e3629c15be6008cc1409446697c114c87faaafefdb50e5e812",
+      "size": 7238,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/ui.sh",
+      "sha256": "51461cb6ff88977ff9070e3dcb76762351330351f6c68a63f6c20f62e9635bfb",
+      "size": 3101,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/lib/versions.sh",
+      "sha256": "ace2a0d7f4f468551ea36ae3bcc9a80bcf79a259cad6d1cf93c7523a64839dc2",
+      "size": 7316,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/tools/generate_docs.py",
+      "sha256": "c30ecdf580eb958685c055f4639f7377333de676c8fab7bdd32e94fe25f9e206",
+      "size": 3263,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/tools/runtime.py",
+      "sha256": "7d7484151a1345271b0de512b171eb65553c9739585726038fce0befdd09b4bb",
+      "size": 7444,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/tools/scaffold.py",
+      "sha256": "469b5fac4602bd4b746637b0cb2182f798ff776a9deffbeced70aa5290031b92",
+      "size": 3618,
+      "mode": "0o755"
+    },
+    {
+      "path": "compat/v31/tools/validate.py",
+      "sha256": "95da04085b2b70783d1bff7e2d0af60b14bf2ff2cbb7ed96aa02d3371e2c2081",
+      "size": 13667,
+      "mode": "0o755"
+    },
+    {
+      "path": "config/defaults.json",
+      "sha256": "75321b981db4ef66c7dfb321f2746744d3d19591e6c985d8a42046bb20639477",
+      "size": 365,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/ADDING-APPLICATION.md",
+      "sha256": "35e3cff4ca6337f770a59f2e6a486afdc95137a305ffe51461e5436b84a5cdd7",
+      "size": 3690,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/APPLICATIONS.md",
+      "sha256": "898e02e6f74071f757cd5c0d56b34e18d19559d5bdbbeee03f8fc9941b4da204",
+      "size": 6141,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "sha256": "4c4bf99d403e9715e3deb01adf727ab92b4ea25d1a4559a06e09e1b414e2ccc2",
+      "size": 1857,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/BACKUP-RESTORE.md",
+      "sha256": "8e3f29dd1ce3d449ff3e0f2cba056f743c3b49c6d3123b735ec21a73b3a0c511",
+      "size": 2117,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/COMMAND-REFERENCE.md",
+      "sha256": "9cfbae93e6e3e9156fac34e1235d3178f31055246589d32cb7778e076b3851f1",
+      "size": 2037,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "sha256": "fa255780e5cb910d8741469a575d3aad6a33bcc88ea5a45862cad7c1da47f7ef",
+      "size": 1460,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/MANUAL-HOMELAB-INSTALLER-4.1.pdf",
+      "sha256": "2794a1f3a7f9ec41ec45a232dd9a0e2781e920432537d4fd52688967184e38f7",
+      "size": 118324,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/MANUAL.md",
+      "sha256": "ebdb627bada3b41212a361b6f794b59c8d76ffbb3633a7b7af1ac9ea4fef6ea7",
+      "size": 4743,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/MIGRATION-3.1-TO-4.0.md",
+      "sha256": "0e76b1de9f1d41d4d08c31e1404e0837a42d9693a8e13677048ac625cab87990",
+      "size": 948,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/MODULE-SPEC.md",
+      "sha256": "df9033b536070ff6aad18d6b5bc1e3b6034034aee7f00760dbb1193cade63469",
+      "size": 8924,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/PLAN-HARDENING-4.1.0.md",
+      "sha256": "91a976e8ec65d7a5aa6ecba0b8222a9b9c96bb84adeb88e23e7e26d68cba8e40",
+      "size": 827,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/PLAN-IMPLEMENTATION-4.0.0.md",
+      "sha256": "e70beaf0c255e81df0d3ac193049764e631a8581624f41fd4b75f42dbef01d3e",
+      "size": 759,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/QUICKSTART.md",
+      "sha256": "85c5bcc7eea95d62dcd43c7c92146a778362ab8d89988733f06728b6d1ea220e",
+      "size": 1511,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/RELEASE-CHECKLIST.md",
+      "sha256": "878166db0fb2995f4fb88edcc8ab87c502c536b96c4f8a36d1376200c58a53cc",
+      "size": 1432,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/RELEASE-NOTES-4.0.0.md",
+      "sha256": "80cd8ccca4d00e8cf5192bce82000d1f373873db859ca197020ab8ad40318998",
+      "size": 628,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/RELEASE-NOTES-4.1.0.md",
+      "sha256": "0313f3d8b1405cf72ae7bd7c4b9cdd4bd260a2130be8496408596e747d4fc922",
+      "size": 1194,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/SECURITY.md",
+      "sha256": "0f3f93933944480d81e5d1b9c416fb2f49339376817400d02a93ee256eafb32f",
+      "size": 1626,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/STORAGE.md",
+      "sha256": "1ea78b0cf9ac62062b14dc5f5e02a279a6020811e856e8b025ebac67549d6514",
+      "size": 689,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/TROUBLESHOOTING.md",
+      "sha256": "41bf6e9b74e2230f1ca99a7054a55834b435f362e5d74f65732429c7fdf8b3ed",
+      "size": 1100,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/USER-GUIDE.md",
+      "sha256": "7d7a35245c4122e6f66583bdec61fb66f8856f0afb44afe7a5cc3482041c96fe",
+      "size": 2529,
+      "mode": "0o644"
+    },
+    {
+      "path": "docs/VERSIONS.md",
+      "sha256": "c92d77d197a3c1c4f256a16e0190a95543378a6a3d61cb7dce3e32e68431f7cf",
+      "size": 493,
+      "mode": "0o644"
+    },
+    {
+      "path": "examples/homelab.example.json",
+      "sha256": "b387d7da68c75c1a71df0ad73ae5fd36b74b7d7943f438715b4223362831697b",
+      "size": 1539,
+      "mode": "0o644"
+    },
+    {
+      "path": "homelab",
+      "sha256": "27ab9cb3c8d8494110b8d016b94b8b29e6c3e2e91e0d720b2c62b45e2f235d2c",
+      "size": 777,
+      "mode": "0o755"
+    },
+    {
+      "path": "homelab.sh",
+      "sha256": "27ab9cb3c8d8494110b8d016b94b8b29e6c3e2e91e0d720b2c62b45e2f235d2c",
+      "size": 777,
+      "mode": "0o755"
+    },
+    {
+      "path": "lib/backup-api.sh",
+      "sha256": "6595a33137dc7e4f1036b7eb27377788cb50a8631dec0f41f1c999847fc9e4cb",
+      "size": 3539,
+      "mode": "0o755"
+    },
+    {
+      "path": "lib/hook-api.sh",
+      "sha256": "e0403ec5f9cd8a6983c32ce7fea49c3d01d056d5d11a4e23f51db1b7924c5a12",
+      "size": 2747,
+      "mode": "0o755"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "cf57d5927bf84ef497f56b0f2ba14fdc185430aa5d12e8d375c94bbbb6b057b8",
+      "size": 857,
+      "mode": "0o644"
+    },
+    {
+      "path": "renovate.json",
+      "sha256": "81714cf4c12e37ae810452b9c777ee0b685d8f4dd56fc24df9d1fb5280a5357a",
+      "size": 509,
+      "mode": "0o644"
+    },
+    {
+      "path": "requirements-dev.lock",
+      "sha256": "b917d5836a780933f93f9d1264a091b164ac3f5558512ec04ddf4a4f4890b093",
+      "size": 53,
+      "mode": "0o644"
+    },
+    {
+      "path": "requirements.lock",
+      "sha256": "110981cde8fd8effcfa53501b1e64f64d80787d39259ba973b772ed7cfdaaf4e",
+      "size": 500,
+      "mode": "0o644"
+    },
+    {
+      "path": "schemas/app.schema.json",
+      "sha256": "19b63cef7d152a4941b05513761a2103789da00bc7a04edfa9d79b633477c4fa",
+      "size": 10923,
+      "mode": "0o644"
+    },
+    {
+      "path": "schemas/config.schema.json",
+      "sha256": "4a9f8eac4b2f108005d7b6795ee373b82729242aeee1ecb320a128b8508f23aa",
+      "size": 5828,
+      "mode": "0o644"
+    },
+    {
+      "path": "schemas/lock.schema.json",
+      "sha256": "ed5ac5195abf2fd9b79a65829c8b3a5cef4d9295596efef28ad09cf565b5ef0f",
+      "size": 1965,
+      "mode": "0o644"
+    },
+    {
+      "path": "schemas/state.schema.json",
+      "sha256": "47cae36be78106d1a16bd3991d442e4feed0251e4712f499634cc6bacb672895",
+      "size": 3769,
+      "mode": "0o644"
+    },
+    {
+      "path": "schemas/versions.schema.json",
+      "sha256": "e1a287d8da5e36b02efae9f6f6b06ae60ddded35db631a53480bd237cc5a3c7b",
+      "size": 2145,
+      "mode": "0o644"
+    },
+    {
+      "path": "scripts/build-release.sh",
+      "sha256": "56d674b55b23ec1d84db42852a64c027761cbe8023ae4806532195716d817625",
+      "size": 405,
+      "mode": "0o755"
+    },
+    {
+      "path": "src/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/__init__.py",
+      "sha256": "93697d8d1c5a9528336bf319e621f353c9ee89b912b26fc68b04614f3c707bd5",
+      "size": 559,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/__main__.py",
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "size": 48,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/catalog/__init__.py",
+      "sha256": "8445d281f28cd9f22436bbdee8072c6227bd0ee24780b2dbd2b79ae8060f5f8a",
+      "size": 115,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/catalog/loader.py",
+      "sha256": "6fe00467d6fc13155fc72a61e0c127dbb90f1d941180a6b4d0941ba0dd64cadc",
+      "size": 12925,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/cli.py",
+      "sha256": "fc7d82ede62c45f8277768546638fef8b134d02350234ba3e0541b2210215e08",
+      "size": 39994,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/cli_parser.py",
+      "sha256": "a238f3d0a9123ce74bb9f6483340f3b41b77a33605809f2388c06516a6d6f387",
+      "size": 4266,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/config.py",
+      "sha256": "bbdc922c50a479377860148823a7bc92d0f6c6276cb6aa010846a3f289986ae8",
+      "size": 11177,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/context.py",
+      "sha256": "7171123a603d5a8b91a462e57a2839a36290efdd7d6e38ffab442ec055de8861",
+      "size": 2012,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/db/__init__.py",
+      "sha256": "e4803ba1b287c1828206a7270e44936c71075329d98db2bdb3bd1488904dba43",
+      "size": 68,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/db/migrations/__init__.py",
+      "sha256": "73c6af30eb32607b8367e5e6ab1f4919f08848aee783f2692b7201559929c0d5",
+      "size": 2025,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/db/migrations/m0001_initial.py",
+      "sha256": "1e5da3b0ffb90633f59c5a6b6efd9d5e4d0117eebb2064d9c449d3deeb0bc719",
+      "size": 3683,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/db/migrations/m0002_hardening.py",
+      "sha256": "c69a56b2509bb6099016bb68c001b08f8704b9e1dc2efbc7e32121fd14b2ea96",
+      "size": 1159,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/db/schema.py",
+      "sha256": "a677f104c9082b060bee20a0974c234c1b4bd9ad790a413f5ab8f67e9a414299",
+      "size": 143,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/db/store.py",
+      "sha256": "9a4803afadb2bdd5d2ef5ccf9f14ca7753fc392801abd5f2f6b384f008a7c0c3",
+      "size": 19217,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/doctor.py",
+      "sha256": "c6879a335e2b79f2d94c967f8b41fda516b9767d210a358819635f6dc731ed9d",
+      "size": 7872,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/dotenv.py",
+      "sha256": "829b9d9e5e779707139e3e88dee8e788c408aac8448cacc173960b52c797b0ba",
+      "size": 1495,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/errors.py",
+      "sha256": "a6b7c32f327e3812c4159d83290bd31a5c2a49855b2be15811b51e2b48222004",
+      "size": 1984,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/exit_codes.py",
+      "sha256": "39e4c92a0ad24d93b6ca8e2f271f02dfd0e1ba0b2383e8a7ae6b5396834aa463",
+      "size": 200,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/integrations/__init__.py",
+      "sha256": "1b8b4f976d03d5d940b6516f3177c729000cfece4429293155963eb772ce55ee",
+      "size": 278,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/integrations/duckdns.py",
+      "sha256": "010b487a6889d6de0ac45ead22fd2a1189175a0c28f5f507de51ac2df2ce8134",
+      "size": 1616,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/integrations/github.py",
+      "sha256": "37352edf87c834daa265f1225ce4b3c3f0634ebb9dc50494a59af7618ef92818",
+      "size": 2275,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/integrations/http.py",
+      "sha256": "cdc337dc05b19d2d9f345232932b46d1f18f48f12f2f72184df7a41fb770df3f",
+      "size": 2528,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/integrations/npm.py",
+      "sha256": "96b5961d2169ed68bd563eaeec5ace9fcd432f2e47a918b34748928f773c698a",
+      "size": 4668,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/integrations/pihole.py",
+      "sha256": "c7aeee02438eb9d8ddb40cce3a775fd5bf6479d987d58e54db6476100315ecf8",
+      "size": 1756,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/locks.py",
+      "sha256": "ceff78c1503fbff4efd86de10b63f6d5a82d4f19a962a0286d686f11c7ede159",
+      "size": 897,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/logging.py",
+      "sha256": "7cbeef25a3364a225bc251d79a63f8b3e112e8e4138f95a64a70cd6b9948cd47",
+      "size": 2630,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/models/__init__.py",
+      "sha256": "f3709fa1f43407b787c02944aa1791193178ffec0259d263815f908ea6442ee2",
+      "size": 406,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/models/application.py",
+      "sha256": "9027b7e59294ddaf32bff100db112377497e239662ad7dc3065d21a00beae5c4",
+      "size": 1880,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/models/plan.py",
+      "sha256": "b4af0d5cd9284bc7d219350a0f7877a1120d10840e586d25bba4f7ed395d4ba2",
+      "size": 998,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/__init__.py",
+      "sha256": "2cf6a34010079334983c68a10d49e25bc738ed0936bfa9c11bef26aa79cc29fc",
+      "size": 353,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/apply.py",
+      "sha256": "3e76782ce7319f77198bd8f4523e14d754cce3b14b4ae44d97f880d1480cbc56",
+      "size": 13350,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/backup.py",
+      "sha256": "fc83c6dda9c6e11981e0ba35efeed597696f1ecf7b3c24d271f9de3d57928dc3",
+      "size": 24156,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/domains.py",
+      "sha256": "8a4b6825020c0f527349083155f4d4c77f291f4d537704cf880bd07108ac8970",
+      "size": 11584,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/health.py",
+      "sha256": "8ac6e186d0a1787f5b4931ed1f7ec6f9bd68f917c0f87092675f5c21f0a5052c",
+      "size": 2577,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/hooks.py",
+      "sha256": "3e0b061e5bc2427ce8710ae44af9bac8cc5ef8d57ddb08a720532721a1a8a865",
+      "size": 4223,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/nas_watch.py",
+      "sha256": "6fcbc121bb93009a54fc8875ea766dc6949d18d08c75e30893c0b762426808d9",
+      "size": 3397,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/operations/restore.py",
+      "sha256": "c62c8a23a742ad9d455b251235706cb1593c224e71e8d862f18725382038e4a3",
+      "size": 4932,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/paths.py",
+      "sha256": "5f0c12b9653cb23237cc4c8f99a7cbaf70066c39f6b431c26f90128f64faa846",
+      "size": 3109,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/planning/__init__.py",
+      "sha256": "f07096bf5bade1d5fd39238df9f39e67ce6f320e5b842c72f7f42fef991442cf",
+      "size": 52,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/planning/planner.py",
+      "sha256": "1bf1024750bdc221c422ad273da0f7e245fdec45684c10e747e8d1202216e094",
+      "size": 5376,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/runner.py",
+      "sha256": "7435883ec043960dedc74b50f1be988dc062cd0b8f2d164e824a388260857530",
+      "size": 5155,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/self_runtime.py",
+      "sha256": "3f201e3844afe58d148293877abddb3113ded9ffe5b7bb823b71c9de30726ba1",
+      "size": 5178,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/services/__init__.py",
+      "sha256": "3f0041531bf8686c52ed15b8799f3c69de6850f6c395dca2f7727e7abe67be05",
+      "size": 177,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/services/credentials.py",
+      "sha256": "5aa3c0d7130cd1c0fff97c33de5dc7bd232dbf38fd103fa87fef5d33e49130a4",
+      "size": 6161,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/services/docker.py",
+      "sha256": "0b7ee512190a9576fb6c6ac19b3a84f4355d8d64d3d21f9d4b108d621dda3d0c",
+      "size": 5010,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/services/secrets.py",
+      "sha256": "6834a6b7fe77532795286f71772dd087d16648c041ec5c2b44f138e758713a54",
+      "size": 2237,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/storage.py",
+      "sha256": "0a798b940a60513a3ed997342248c2c2540be46c8bc4816f2952f8bee7051bd4",
+      "size": 11571,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/systemd.py",
+      "sha256": "e3e546a9377b5be6daf2ccd6981a8af97bee260719a0795b6d92b3fc7a2fcc95",
+      "size": 6473,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/ui/__init__.py",
+      "sha256": "a7624820ddee7cae67ba9555010450f3e691622a30c8daa7d662dd19a012fb2f",
+      "size": 42,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/ui/console.py",
+      "sha256": "d21083ddf0dde3844e8c5a1833c23e58fba868fe2f046eb07d8980a4622878f2",
+      "size": 2481,
+      "mode": "0o644"
+    },
+    {
+      "path": "src/homelab/versions.py",
+      "sha256": "cb1cb2ea016c53c5a8a5954a89b9c1a500aa1d3b2226e581f17c0c67780256f1",
+      "size": 6273,
+      "mode": "0o644"
+    },
+    {
+      "path": "system/configure-ip.sh",
+      "sha256": "fba90f848d0ca766ef54be0ebf33acea08e79cb08f0c587d9d98ba5be4207f03",
+      "size": 19874,
+      "mode": "0o755"
+    },
+    {
+      "path": "system/install-docker.sh",
+      "sha256": "54871ad64f3014ad8c4fa573d86ee3157629708eee2df43dcc8b9975f811ea5e",
+      "size": 1903,
+      "mode": "0o755"
+    },
+    {
+      "path": "system/mount-nas.sh",
+      "sha256": "d670605508e97b98928579f8bd24e2b57449efd14d14442ddaa13e1d1c2871c3",
+      "size": 29886,
+      "mode": "0o755"
+    },
+    {
+      "path": "system/system-update.sh",
+      "sha256": "c37d684662907a40da86542a8f4f5b024ca1c4fb3347e66d0e052af8ca73cb8e",
+      "size": 580,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/host-network/README.md",
+      "sha256": "211fb4b519333e902a7fb38808ba125a6be018bf7bf6b818064a64cf7bf21b6b",
+      "size": 172,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/host-network/app.json",
+      "sha256": "e09b4a8d6e4a60df9722575854c225c96fac4df3ef66d024ac5c23dcb5292c26",
+      "size": 1510,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/host-network/compose.yaml",
+      "sha256": "6254a6b80de5f451979c40d3e32648c119025f5420ce0137128addecfa665004",
+      "size": 338,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/host-network/hooks/backup.sh",
+      "sha256": "632a52bacf8013d5f1edf4f0f8bb626731ffbf318f5f7851b22f4b0caec9120b",
+      "size": 233,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/host-network/hooks/configure.sh",
+      "sha256": "b7b4d8d8c5f3ff7251cc3a05fa2ed1f1ad666401e6601a199cf8e26126b28799",
+      "size": 491,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/host-network/versions.json",
+      "sha256": "275319106c66ecdf9a9841e1f064f9b5a44747ce17278e50f3f9ec129c2e55b0",
+      "size": 532,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres/README.md",
+      "sha256": "211fb4b519333e902a7fb38808ba125a6be018bf7bf6b818064a64cf7bf21b6b",
+      "size": 172,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres/app.json",
+      "sha256": "9b39434fd1d8c86c51264e2fb7c85f3fdced1c674c7b3b6d0ed70eec1f7d525a",
+      "size": 1675,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres/compose.yaml",
+      "sha256": "d33520593eb0e8064c8dd4f7d4bba211d6e5a972f43f3650945a04d2c372e542",
+      "size": 1227,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres/hooks/backup.sh",
+      "sha256": "632a52bacf8013d5f1edf4f0f8bb626731ffbf318f5f7851b22f4b0caec9120b",
+      "size": 233,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/web-postgres/hooks/configure.sh",
+      "sha256": "b7b4d8d8c5f3ff7251cc3a05fa2ed1f1ad666401e6601a199cf8e26126b28799",
+      "size": 491,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/web-postgres/versions.json",
+      "sha256": "275319106c66ecdf9a9841e1f064f9b5a44747ce17278e50f3f9ec129c2e55b0",
+      "size": 532,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres-redis/README.md",
+      "sha256": "211fb4b519333e902a7fb38808ba125a6be018bf7bf6b818064a64cf7bf21b6b",
+      "size": 172,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres-redis/app.json",
+      "sha256": "9b39434fd1d8c86c51264e2fb7c85f3fdced1c674c7b3b6d0ed70eec1f7d525a",
+      "size": 1675,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres-redis/compose.yaml",
+      "sha256": "0e9f4f305f10c644c1aac0c55377f4d1bce255acef3d79d3bbf8a7f8c8727873",
+      "size": 1598,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-postgres-redis/hooks/backup.sh",
+      "sha256": "632a52bacf8013d5f1edf4f0f8bb626731ffbf318f5f7851b22f4b0caec9120b",
+      "size": 233,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/web-postgres-redis/hooks/configure.sh",
+      "sha256": "b7b4d8d8c5f3ff7251cc3a05fa2ed1f1ad666401e6601a199cf8e26126b28799",
+      "size": 491,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/web-postgres-redis/versions.json",
+      "sha256": "275319106c66ecdf9a9841e1f064f9b5a44747ce17278e50f3f9ec129c2e55b0",
+      "size": 532,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-simple/README.md",
+      "sha256": "211fb4b519333e902a7fb38808ba125a6be018bf7bf6b818064a64cf7bf21b6b",
+      "size": 172,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-simple/app.json",
+      "sha256": "645f90a967e4796bce6d9cf259ecb57601ea8749300580e7d3546113b103f340",
+      "size": 1420,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-simple/compose.yaml",
+      "sha256": "d38ea71284150009adfdbdb66f9abf40d81bb47f7e15bca67b26714165bd340c",
+      "size": 430,
+      "mode": "0o644"
+    },
+    {
+      "path": "templates/apps/web-simple/hooks/backup.sh",
+      "sha256": "632a52bacf8013d5f1edf4f0f8bb626731ffbf318f5f7851b22f4b0caec9120b",
+      "size": 233,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/web-simple/hooks/configure.sh",
+      "sha256": "b7b4d8d8c5f3ff7251cc3a05fa2ed1f1ad666401e6601a199cf8e26126b28799",
+      "size": 491,
+      "mode": "0o755"
+    },
+    {
+      "path": "templates/apps/web-simple/versions.json",
+      "sha256": "275319106c66ecdf9a9841e1f064f9b5a44747ce17278e50f3f9ec129c2e55b0",
+      "size": 532,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/conftest.py",
+      "sha256": "e15a1478e2689ca65d317be830a92fcabdd949d445e5bf1f35f421086ffb0290",
+      "size": 256,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/module_simulation.py",
+      "sha256": "23284c1957ffe2a244c34fa807316edfdc4aac3f4f93dd196a418470fe840790",
+      "size": 4502,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_catalog_planner.py",
+      "sha256": "0bec5b7625d7a399a772188f47347185a11905a65e9f566e9d6b8eaed261289b",
+      "size": 2344,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_cli.py",
+      "sha256": "766710d2a3d7c1732129b7358b8ebee03a305a0d65572a78468a8b34dbf3b3b2",
+      "size": 1180,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_config_state.py",
+      "sha256": "cc16abfb0afe5a1db97a6c20ce0e9f5ae2ef55655f1a08fcf5fb4c126383147c",
+      "size": 1581,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_credentials_runtime.py",
+      "sha256": "01ff7cd05aefaec1eec2e6b0f0fa18807260c4ecc166455eddb02eeb196bc66a",
+      "size": 2054,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_hardening.py",
+      "sha256": "0d54d34cb84aebd3bb5e84ff25efd674e719902388a6fc1fd4a5eb9c3c3f604b",
+      "size": 9751,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_security.py",
+      "sha256": "eeab187c4db21d82db70edd150843ab0d843dd898acca8d9ec49c38351db0c3d",
+      "size": 636,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/python/test_storage.py",
+      "sha256": "e456ff70a67c48c2492b577efe2de22d137d65869b1d5a58cfb3ad7bc48483a8",
+      "size": 2183,
+      "mode": "0o644"
+    },
+    {
+      "path": "tests/test-app.sh",
+      "sha256": "dff784fac73e0016c7d18a02a0c6e865daf6e4b0f6a25b2897b5e569ca36619c",
+      "size": 413,
+      "mode": "0o755"
+    },
+    {
+      "path": "tests/validate.sh",
+      "sha256": "4e8153a07bbd6ab0207f7e36e956cec9f1a673ea05995e5f814b360d29e35d46",
+      "size": 2550,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/__init__.py",
+      "sha256": "3781b30df238cc9db99359b00db570914ec9896ad15f918979c3354272b0e4c7",
+      "size": 60,
+      "mode": "0o644"
+    },
+    {
+      "path": "tools/build_release.py",
+      "sha256": "8e28b45a766f5b50728995a6d75c6c756009378f2abb52a4411c8a9cef8aceef",
+      "size": 3834,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/check_docs.py",
+      "sha256": "d6bede764df632846f09c682f088bca36dd1f118d89e61f017b1e2c6ca3f615f",
+      "size": 948,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/generate_docs.py",
+      "sha256": "c30ecdf580eb958685c055f4639f7377333de676c8fab7bdd32e94fe25f9e206",
+      "size": 3263,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/runtime.py",
+      "sha256": "7d7484151a1345271b0de512b171eb65553c9739585726038fce0befdd09b4bb",
+      "size": 7444,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/safe_restore.py",
+      "sha256": "cbabb0a4a463ac5c1b1f4f4f0a69fbb802746f510c50dc01511c1de3690c12b0",
+      "size": 4026,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/scaffold.py",
+      "sha256": "469b5fac4602bd4b746637b0cb2182f798ff776a9deffbeced70aa5290031b92",
+      "size": 3618,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/validate.py",
+      "sha256": "bb569cbc48232fecbb8d32cea10245f0f22bf3c7ebb3d0b245b1f3258a3d1a7b",
+      "size": 13670,
+      "mode": "0o755"
+    },
+    {
+      "path": "tools/verify_release.py",
+      "sha256": "ee91bb0ce7eea04bdd50edb33a1b2d60a445157ab0c0bf7f6edc0b55025048e2",
+      "size": 3204,
+      "mode": "0o755"
+    }
+  ]
+}

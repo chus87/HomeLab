@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import json
+import time
+from typing import Any, Mapping
+
+try:
+    import httpx
+except ImportError:  # pragma: no cover
+    httpx = None
+
+from ..errors import CommandError
+
+
+class HttpClient:
+    def __init__(self, *, base_url: str = "", timeout: float = 30.0, logger=None) -> None:
+        if httpx is None:
+            raise CommandError("Falta la dependencia Python httpx")
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.logger = logger
+        self.client = httpx.Client(
+            base_url=self.base_url,
+            timeout=httpx.Timeout(timeout, connect=min(timeout, 10.0)),
+            follow_redirects=True,
+            headers={"User-Agent": "Homelab-Installer/4"},
+            verify=True,
+        )
+
+    def close(self) -> None:
+        self.client.close()
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+        json_data: Any = None,
+        data: Any = None,
+        params: Mapping[str, str] | None = None,
+        retries: int = 2,
+        expected: tuple[int, ...] = (200,),
+    ):
+        last = None
+        for attempt in range(retries + 1):
+            try:
+                response = self.client.request(method, path, headers=headers, json=json_data, data=data, params=params)
+            except httpx.HTTPError as exc:
+                last = exc
+                if attempt < retries:
+                    time.sleep(min(2**attempt, 5))
+                    continue
+                raise CommandError(f"Error HTTP en {self.base_url}{path}: {exc}", retryable=True) from exc
+            if response.status_code in expected:
+                return response
+            if response.status_code == 429 or response.status_code >= 500:
+                if attempt < retries:
+                    delay = response.headers.get("Retry-After")
+                    time.sleep(float(delay) if delay and delay.isdigit() else min(2**attempt, 5))
+                    continue
+            detail = response.text[:1000]
+            raise CommandError(f"HTTP {response.status_code} en {self.base_url}{path}: {detail}")
+        raise CommandError(f"Error HTTP: {last}")
+
+    def get_json(self, path: str, **kwargs) -> Any:
+        response = self.request("GET", path, **kwargs)
+        try:
+            return response.json()
+        except json.JSONDecodeError as exc:
+            raise CommandError(f"Respuesta JSON inválida de {self.base_url}{path}") from exc

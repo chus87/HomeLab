@@ -1,0 +1,513 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-installer.invalid/schemas/app.schema.json",
+  "title": "Homelab application module",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "description",
+    "category",
+    "status",
+    "homepage",
+    "order",
+    "dependencies",
+    "capabilities",
+    "storage",
+    "host_ports",
+    "proxy",
+    "dns",
+    "backup",
+    "restore",
+    "health",
+    "hooks"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "category": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "draft",
+        "deprecated"
+      ]
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9999
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "optional"
+      ],
+      "properties": {
+        "required": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/appId"
+          }
+        },
+        "optional": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/appId"
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proxy",
+        "dns",
+        "backup",
+        "restore",
+        "host_network"
+      ],
+      "properties": {
+        "proxy": {
+          "type": "boolean"
+        },
+        "dns": {
+          "type": "boolean"
+        },
+        "backup": {
+          "type": "boolean"
+        },
+        "restore": {
+          "type": "boolean"
+        },
+        "host_network": {
+          "type": "boolean"
+        }
+      }
+    },
+    "storage": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "env",
+          "class",
+          "preferred",
+          "local",
+          "nas",
+          "network_allowed",
+          "write_ids",
+          "fallback_mode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$"
+          },
+          "env": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "class": {
+            "enum": [
+              "application",
+              "backup",
+              "bulk",
+              "cache",
+              "certificates",
+              "config",
+              "database",
+              "logs",
+              "secrets"
+            ]
+          },
+          "preferred": {
+            "enum": [
+              "local",
+              "nas"
+            ]
+          },
+          "local": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+          },
+          "nas": {
+            "type": "string",
+            "pattern": "^$|^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+          },
+          "network_allowed": {
+            "type": "boolean"
+          },
+          "write_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "uid",
+                "gid"
+              ],
+              "properties": {
+                "uid": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967294
+                },
+                "gid": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967294
+                }
+              }
+            }
+          },
+          "fallback_mode": {
+            "type": "string",
+            "pattern": "^0?[0-7]{2}[0145]$"
+          }
+        }
+      }
+    },
+    "host_ports": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "protocol",
+          "port"
+        ],
+        "properties": {
+          "protocol": {
+            "enum": [
+              "tcp",
+              "udp"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "scope": {
+            "enum": [
+              "lan",
+              "public",
+              "host"
+            ]
+          }
+        }
+      }
+    },
+    "proxy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "scheme": {
+          "enum": [
+            "http",
+            "https"
+          ]
+        },
+        "websocket": {
+          "type": "boolean"
+        },
+        "default_access": {
+          "enum": [
+            "public",
+            "lan",
+            "none"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "host",
+              "port",
+              "websocket",
+              "default_access"
+            ]
+          }
+        }
+      ]
+    },
+    "dns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "suggested_prefix"
+      ],
+      "properties": {
+        "suggested_prefix": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$"
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported",
+        "consistency"
+      ],
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "consistency": {
+          "enum": [
+            "online",
+            "quiesced",
+            "offline",
+            "metadata-only"
+          ]
+        }
+      }
+    },
+    "restore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported",
+        "documentation"
+      ],
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "documentation": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strategy",
+        "timeout"
+      ],
+      "properties": {
+        "strategy": {
+          "enum": [
+            "compose",
+            "hook"
+          ]
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 7200
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "configure": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "pre_install": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "post_install": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "pre_upgrade": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "post_upgrade": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "pre_apply": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "post_apply": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "post_domain": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "healthcheck": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "backup": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "verify_backup": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "restore": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "pre_remove": {
+          "$ref": "#/$defs/hookPath"
+        },
+        "post_remove": {
+          "$ref": "#/$defs/hookPath"
+        }
+      },
+      "required": [
+        "configure"
+      ]
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "direct_port"
+      ],
+      "properties": {
+        "protocol": {
+          "enum": [
+            "http",
+            "https"
+          ]
+        },
+        "direct_port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "credentials": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "fields",
+        "onboarding_note"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "generated",
+            "onboarding",
+            "none"
+          ]
+        },
+        "onboarding_note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "source",
+              "key"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "source": {
+                "enum": [
+                  "secret",
+                  "config",
+                  "literal"
+                ]
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "default": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "fallback_config": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*$"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "appId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$"
+    },
+    "hookPath": {
+      "type": "string",
+      "pattern": "^hooks/[a-z0-9_-]+\\.sh$"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homelab-installer.invalid/schemas/versions.schema.json",
+  "title": "Application version policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "recommended", "provider", "normalization", "latest_requires_confirmation", "version_env", "images", "compatibility"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "recommended": {"type": "string", "minLength": 1, "maxLength": 128},
+    "provider": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "repository", "channel", "include_prereleases"],
+      "properties": {
+        "type": {"enum": ["github_release", "github_tag", "static"]},
+        "repository": {"type": "string", "pattern": "^$|^[^/\\s]+/[^/\\s]+$"},
+        "channel": {"enum": ["stable", "prerelease"]},
+        "include_prereleases": {"type": "boolean"}
+      }
+    },
+    "normalization": {
+      "type": "object", "additionalProperties": false,
+      "required": ["strip_prefix", "append_suffix"],
+      "properties": {
+        "strip_prefix": {"type": "string", "maxLength": 16},
+        "append_suffix": {"type": "string", "maxLength": 64}
+      }
+    },
+    "latest_requires_confirmation": {"type": "boolean"},
+    "version_env": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+    "images": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "reference", "versioned"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$"},
+          "reference": {"type": "string", "minLength": 3},
+          "versioned": {"type": "boolean"}
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["minimum_supported", "maximum_supported", "notes"],
+      "properties": {
+        "minimum_supported": {"type": "string"},
+        "maximum_supported": {"type": "string"},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

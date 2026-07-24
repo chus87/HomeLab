@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "recommended": "0.1.0",
+  "provider": {"type": "static", "repository": "", "channel": "stable", "include_prereleases": false},
+  "normalization": {"strip_prefix": "", "append_suffix": ""},
+  "latest_requires_confirmation": true,
+  "version_env": "__APP_ENV___VERSION",
+  "images": [{"name": "application", "reference": "example.invalid/__APP_ID__:{version}", "versioned": true}],
+  "compatibility": {"minimum_supported": "", "maximum_supported": "", "notes": ["Completar antes de activar el módulo."]}
+}
