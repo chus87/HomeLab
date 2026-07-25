@@ -84,8 +84,8 @@ def test_apps_disable_changes_only_desired_state() -> None:
         state=DesiredStateOnly(),
         context=SimpleNamespace(non_interactive=False),
         ui=FakeUi(),
-        refresh_config=lambda: None,
     )
+    runtime.reload = lambda: setattr(runtime, "config", runtime.config_store.data)
     args = argparse.Namespace(apps_action="disable", app_ids=["demo"])
 
     assert cmd_apps(runtime, args) == 0
@@ -210,9 +210,6 @@ class FakeBackup:
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
 
-    def refresh_config(self, config: dict[str, Any]) -> None:
-        self.config = config
-
 
 def test_failed_new_install_restores_config_lock_state_secrets_and_storage(
     tmp_path: Path, monkeypatch
@@ -269,6 +266,12 @@ def test_failed_new_install_restores_config_lock_state_secrets_and_storage(
             hooks,  # type: ignore[arg-type]
             FakeHealth(),  # type: ignore[arg-type]
             backup,  # type: ignore[arg-type]
+            service_factory=lambda updated: (
+                StorageManager(context, updated, CommandRunner(dry_run=True)),
+                FakeHooksForApply(context, updated),
+                FakeHealth(),
+                FakeBackup(updated),
+            ),
         )
         executor._check_ports = lambda _app_id: None  # type: ignore[method-assign]
         operation = state.begin_operation("apply")

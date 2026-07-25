@@ -9,8 +9,20 @@ from .errors import ConfigurationError
 
 
 def calling_user() -> tuple[str, Path]:
-    user = os.environ.get("SUDO_USER") or os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name
-    home = Path(pwd.getpwnam(user).pw_dir)
+    current = pwd.getpwuid(os.getuid())
+    user = os.environ.get("SUDO_USER") or os.environ.get("USER") or current.pw_name
+    try:
+        home = Path(pwd.getpwnam(user).pw_dir)
+    except KeyError:
+        # Los contenedores y algunos entornos de CI pueden definir USER sin
+        # crear una entrada equivalente en /etc/passwd. En ese caso se usa
+        # HOME cuando está disponible y, como último recurso, la cuenta real.
+        configured_home = os.environ.get("HOME")
+        if configured_home:
+            home = Path(configured_home)
+        else:
+            user = current.pw_name
+            home = Path(current.pw_dir)
     return user, home
 
 

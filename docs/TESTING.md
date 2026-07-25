@@ -18,7 +18,7 @@ make supply-chain
 
 ## Umbral de cobertura
 
-La cobertura mínima global es del **60 %**. No se utiliza como sustituto de pruebas significativas: las operaciones destructivas y de recuperación deben tener escenarios de éxito, fallo y rollback aunque el porcentaje global ya se cumpla.
+La cobertura combinada mínima global es del **70 %**, con cobertura de ramas activada. No se utiliza como sustituto de pruebas significativas: las operaciones destructivas y de recuperación deben tener escenarios de éxito, fallo y rollback aunque el porcentaje global ya se cumpla.
 
 Las áreas de mayor riesgo son:
 
@@ -31,6 +31,11 @@ Las áreas de mayor riesgo son:
 - `storage.py`;
 - `runner.py`;
 - `self_runtime.py`.
+
+
+## Pruebas de mutación
+
+`pyproject.toml` incluye una configuración inicial de Mutmut limitada al núcleo crítico: migraciones, validación, unidad de trabajo y planificación. El objetivo inicial es detectar al menos el 80 % de las mutaciones no equivalentes antes de ampliar el alcance a rollback, retención, checksums e integraciones. Las mutaciones sobrevivientes deben convertirse en pruebas de comportamiento o documentarse como equivalentes; nunca se corrigen alterando la funcionalidad para satisfacer la herramienta.
 
 ## Pruebas de resiliencia
 
@@ -167,4 +172,4 @@ Los análisis de vulnerabilidades necesitan red y bases externas actualizadas. P
 
 ## Higiene del árbol
 
-La validación rechaza cachés, bytecode, informes temporales, manifiestos, SBOM y checksums en la raíz. Esos artefactos solo pueden existir dentro de `dist/` o en los archivos de una release. Las pruebas se nombran por el comportamiento que cubren, no por iteraciones internas de desarrollo.
+La validación rechaza cachés, bytecode, informes temporales, manifiestos, SBOM y checksums en la raíz. Los artefactos generados se mantienen fuera del árbol fuente durante la validación y se eliminan antes de construir el ZIP del repositorio. Las pruebas se nombran por el comportamiento que cubren, no por iteraciones internas de desarrollo.

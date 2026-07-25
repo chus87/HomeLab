@@ -4,7 +4,9 @@ from dataclasses import dataclass, field
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
+
+from ..types import JsonObject, ReadonlyJsonObject
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +32,7 @@ class ProxyDefinition:
     default_access: Literal["public", "lan", "none"] = "none"
 
 
-def deployment_checksum(module_checksum: str, app_config: dict[str, Any]) -> str:
+def deployment_checksum(module_checksum: str, app_config: ReadonlyJsonObject) -> str:
     """Combina el módulo con opciones que modifican el Compose desplegado."""
     features = sorted({str(item) for item in app_config.get("features", [])})
     payload = json.dumps(
@@ -53,22 +55,22 @@ class ApplicationModule:
     required_dependencies: tuple[str, ...]
     optional_dependencies: tuple[str, ...]
     capabilities: dict[str, bool]
-    security: dict[str, Any]
+    security: JsonObject
     storage: tuple[StorageResource, ...]
-    host_ports: tuple[dict[str, Any], ...]
+    host_ports: tuple[JsonObject, ...]
     proxy: ProxyDefinition
     dns_prefix: str
-    backup: dict[str, Any]
-    restore: dict[str, Any]
-    health: dict[str, Any]
-    access: dict[str, Any]
-    credentials: dict[str, Any]
+    backup: JsonObject
+    restore: JsonObject
+    health: JsonObject
+    access: JsonObject
+    credentials: JsonObject
     hooks: dict[str, Path]
     versions: "VersionManifest"
     module_dir: Path
     compose_file: Path
     checksum: str
-    raw: dict[str, Any] = field(repr=False)
+    raw: JsonObject = field(repr=False)
 
 @dataclass(frozen=True, slots=True)
 class ImageDefinition:

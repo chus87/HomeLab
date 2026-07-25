@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
+
+from ..types import JsonObject, ReadonlyJsonObject
 
 OperationStatus = Literal[
     "running",
@@ -30,12 +32,12 @@ class OperationRecord:
     rollback_status: str | None = None
     parent_operation_id: str | None = None
     retry_of: str | None = None
-    plan: Mapping[str, Any] | None = None
-    preconditions: Mapping[str, Any] | None = None
+    plan: ReadonlyJsonObject | None = None
+    preconditions: ReadonlyJsonObject | None = None
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "OperationRecord":
-        def decoded(name: str) -> Mapping[str, Any] | None:
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "OperationRecord":
+        def decoded(name: str) -> ReadonlyJsonObject | None:
             raw = value.get(name)
             if not raw:
                 return None
@@ -64,7 +66,7 @@ class OperationRecord:
             preconditions=decoded("preconditions_json"),
         )
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> JsonObject:
         return {
             "operation_id": self.operation_id,
             "command": self.command,
@@ -94,7 +96,7 @@ class OperationStep:
     finished_at: str | None = None
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "OperationStep":
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "OperationStep":
         return cls(
             operation_id=str(value.get("operation_id", "")),
             app_id=str(value.get("app_id", "")),
@@ -105,7 +107,7 @@ class OperationStep:
             finished_at=str(value["finished_at"]) if value.get("finished_at") else None,
         )
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> JsonObject:
         return {
             "operation_id": self.operation_id,
             "app_id": self.app_id,

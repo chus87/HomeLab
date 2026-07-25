@@ -109,7 +109,7 @@ make supply-chain
 make package
 ```
 
-La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del árbol, locks con hashes, acciones fijadas por SHA, SBOM, al menos un 60 % de cobertura, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
+La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del árbol, locks con hashes, acciones fijadas por SHA, SBOM, cobertura de líneas y ramas con un umbral combinado progresivo del 70 %, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
 
 ## Limitación
 

@@ -29,7 +29,7 @@ python3 "$ROOT/tools/generate_sbom.py" --output-dir "$VALIDATION_TMP/sbom"
 python3 "$ROOT/tools/verify_supply_chain.py"
 
 printf '== Pruebas unitarias ==\n'
-timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" env PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$VALIDATION_TMP/.coverage" python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-report=term --cov-fail-under=60 "$ROOT/tests/python"
+timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" env PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$VALIDATION_TMP/.coverage" python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-branch --cov-report=term-missing --cov-fail-under=70 "$ROOT/tests/python"
 
 if [[ "$SUITE" != fast ]]; then
   printf '== Simulación de módulos ==\n'

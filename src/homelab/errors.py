@@ -71,5 +71,13 @@ class RestoreError(HomelabError):
 
 
 class RollbackError(HomelabError):
-    def __init__(self, message: str) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        primary_error: BaseException | None = None,
+        rollback_error: BaseException | None = None,
+    ) -> None:
         super().__init__(message, exit_codes.ROLLBACK_FAILED)
+        self.primary_error = primary_error
+        self.rollback_error = rollback_error

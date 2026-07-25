@@ -165,8 +165,8 @@ class StorageManager:
             if not path.exists() or not path.is_dir():
                 raise ConfigurationError(f"{resource_id}: no existe el directorio persistente {path}")
 
-    def configure_automatic(self) -> dict[str, Any]:
-        storage = dict(self.config["storage"])
+    def configure_automatic(self, storage_override: dict[str, Any] | None = None) -> dict[str, Any]:
+        storage = dict(storage_override if storage_override is not None else self.config["storage"])
         if storage.get("pinned"):
             return storage
         mounts = self.network_mounts()

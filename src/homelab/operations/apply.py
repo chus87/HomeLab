@@ -5,6 +5,7 @@ import shutil
 import socket
 import tempfile
 from copy import deepcopy
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -16,13 +17,41 @@ from ..models import ApplicationPlan, ExecutionPlan
 from ..models.application import deployment_checksum
 from ..paths import ensure_not_symlink
 from ..planning.planner import compute_plan_preconditions
-from ..ports import ConfigurationRepository, ContainerRuntime, OperationRepository
+from ..ports import (
+    ApplyBackup,
+    ApplyHealth,
+    ApplyHooks,
+    ApplyServiceFactory,
+    ApplyStorage,
+    ConfigurationRepository,
+    ContainerRuntime,
+    OperationRepository,
+)
 from ..runner import CommandRunner
 from ..storage import StorageManager
 from ..versions import VersionLockStore, image_references
 from .backup import BackupManager
 from .health import HealthChecker
 from .hooks import HookExecutor
+
+@dataclass(slots=True)
+class _ApplyTransaction:
+    operation_id: str
+    plan: ApplicationPlan
+    installed: dict[str, Any] | None
+    config_snapshot: dict[str, Any]
+    lock_snapshot: dict[str, Any]
+    secret_snapshot: tuple[Path, bytes | None]
+    app_dir: Path
+    app_dir_existed: bool
+    project_snapshot: Path
+    safety_backup: dict[str, Any] | None = None
+    deployment_started: bool = False
+    storage_existence: dict[str, bool] = field(default_factory=dict)
+    storage_paths: dict[str, str] = field(default_factory=dict)
+    uses_nas: bool = False
+    image_lock: list[dict[str, str]] = field(default_factory=list)
+
 
 _MANAGED_PROJECT_ITEMS = (
     "compose.yaml",
@@ -47,11 +76,13 @@ class ApplicationExecutor:
         version_lock: VersionLockStore,
         runner: CommandRunner,
         docker: ContainerRuntime,
-        storage: StorageManager,
-        hooks: HookExecutor,
-        health: HealthChecker,
-        backup: BackupManager,
+        storage: ApplyStorage,
+        hooks: ApplyHooks,
+        health: ApplyHealth,
+        backup: ApplyBackup,
         logger=None,
+        *,
+        service_factory: ApplyServiceFactory | None = None,
     ) -> None:
         self.context = context
         self.config_store = config_store
@@ -66,12 +97,37 @@ class ApplicationExecutor:
         self.health = health
         self.backup = backup
         self.logger = logger
+        self._service_factory = service_factory or self._build_default_services
 
-    def _refresh_config(self, config: dict[str, Any]) -> None:
-        self.config = deepcopy(config)
-        self.storage.config = self.config
-        self.hooks.config = self.config
-        self.backup.refresh_config(self.config)
+    def _build_default_services(
+        self, config: dict[str, Any]
+    ) -> tuple[ApplyStorage, ApplyHooks, ApplyHealth, ApplyBackup]:
+        snapshot = deepcopy(config)
+        storage = StorageManager(self.context, deepcopy(snapshot), self.runner, self.logger)
+        hooks = HookExecutor(self.context, deepcopy(snapshot), self.catalog, self.runner, self.logger)
+        health = HealthChecker(self.catalog, self.docker, hooks, self.state, deepcopy(snapshot))
+        backup = BackupManager(
+            self.context,
+            deepcopy(snapshot),
+            self.catalog,
+            self.state,
+            hooks,
+            self.docker,
+            self.runner,
+            storage,
+            self.logger,
+        )
+        return storage, hooks, health, backup
+
+    def _reload_services(self, config: dict[str, Any]) -> None:
+        """Reconstruye conjuntamente los servicios ligados a configuración."""
+        snapshot = deepcopy(config)
+        storage, hooks, health, backup = self._service_factory(snapshot)
+        self.config = snapshot
+        self.storage = storage
+        self.hooks = hooks
+        self.health = health
+        self.backup = backup
 
     def ensure_runtime(self) -> None:
         if not self.docker.info_ok():
@@ -325,7 +381,7 @@ class ApplicationExecutor:
             item.setdefault("domain", "")
             return data
 
-        self._refresh_config(self.config_store.update(mutate))
+        self._reload_services(self.config_store.update(mutate))
         self.hooks.run(app_id, "configure", version=version, app_dir=app_dir, storage_paths=paths, timeout=300)
         env_path = app_dir / ".env"
         if not env_path.is_file():
@@ -343,184 +399,238 @@ class ApplicationExecutor:
         secret_snapshot: tuple[Path, bytes | None],
     ) -> None:
         self.config_store.save(config_snapshot)
-        self._refresh_config(config_snapshot)
+        self._reload_services(config_snapshot)
         self.version_lock.save(lock_snapshot)
         self.state.restore_application(app_id, installed_snapshot)
         self._restore_secret(*secret_snapshot)
 
-    def apply_one(self, operation_id: str, plan: ApplicationPlan) -> None:
+    def _new_apply_transaction(self, operation_id: str, plan: ApplicationPlan) -> _ApplyTransaction:
         app_id = plan.app_id
-        module = self.catalog.get(app_id)
-        lock_path = self.context.paths.locks_dir / "apps" / f"{app_id}.lock"
+        app_dir = Path(self.config["local_root"]) / app_id
+        return _ApplyTransaction(
+            operation_id=operation_id,
+            plan=plan,
+            installed=deepcopy(self.state.application(app_id)),
+            config_snapshot=deepcopy(self.config),
+            lock_snapshot=deepcopy(self.version_lock.data),
+            secret_snapshot=self._secret_snapshot(app_id),
+            app_dir=app_dir,
+            app_dir_existed=app_dir.is_dir(),
+            project_snapshot=self._snapshot_project(app_dir),
+        )
+
+    def _precheck_apply(self, transaction: _ApplyTransaction) -> None:
+        app_id = transaction.plan.app_id
+        self.state.step(transaction.operation_id, app_id, "precheck", "running")
+        self._check_ports(app_id)
+        candidate_paths, _ = self.storage.resolve_paths(app_id, self.catalog)
+        transaction.storage_existence = {
+            path: Path(path).exists() for path in candidate_paths.values()
+        }
+        self.state.step(transaction.operation_id, app_id, "precheck", "succeeded")
+
+    def _create_safety_backup(self, transaction: _ApplyTransaction) -> None:
+        plan = transaction.plan
+        module = self.catalog.get(plan.app_id)
+        if not (
+            transaction.installed
+            and plan.action in {"upgrade", "downgrade", "reconfigure"}
+            and module.backup.get("supported")
+        ):
+            return
+        self.state.step(transaction.operation_id, plan.app_id, "safety-backup", "running")
+        transaction.safety_backup = self.backup.create(
+            plan.app_id, reason=f"pre-{plan.action}", retention=False
+        )
+        self.state.step(
+            transaction.operation_id,
+            plan.app_id,
+            "safety-backup",
+            "succeeded",
+            str(transaction.safety_backup["backup_id"]),
+        )
+
+    def _configure_apply(self, transaction: _ApplyTransaction) -> None:
+        plan = transaction.plan
+        self.state.step(transaction.operation_id, plan.app_id, "configure", "running")
+        app_dir, paths, uses_nas = self._configure(plan.app_id, plan.target_version)
+        transaction.app_dir = app_dir
+        transaction.storage_paths = paths
+        transaction.uses_nas = uses_nas
+        self.state.step(transaction.operation_id, plan.app_id, "configure", "succeeded")
+
+    def _run_apply_hook(self, transaction: _ApplyTransaction, hook: str) -> None:
+        self.hooks.run(
+            transaction.plan.app_id,
+            hook,
+            version=transaction.plan.target_version,
+            app_dir=transaction.app_dir,
+            storage_paths=transaction.storage_paths,
+        )
+
+    def _run_pre_apply_hooks(self, transaction: _ApplyTransaction) -> None:
+        self._run_apply_hook(transaction, "pre_apply")
+        if transaction.plan.action == "install":
+            self._run_apply_hook(transaction, "pre_install")
+        elif transaction.plan.action in {"upgrade", "downgrade"}:
+            self._run_apply_hook(transaction, "pre_upgrade")
+
+    def _deploy_apply(self, transaction: _ApplyTransaction) -> None:
+        plan = transaction.plan
+        self.state.step(transaction.operation_id, plan.app_id, "pull", "running")
+        self.pull(plan.app_id, plan.target_version)
+        transaction.image_lock = self.docker.write_image_lock(transaction.app_dir)
+        self.state.step(transaction.operation_id, plan.app_id, "pull", "succeeded")
+        self.state.step(transaction.operation_id, plan.app_id, "deploy", "running")
+        transaction.deployment_started = True
+        self.docker.compose(
+            transaction.app_dir, ["up", "-d", "--remove-orphans"], timeout=3600
+        )
+        self.state.step(transaction.operation_id, plan.app_id, "deploy", "succeeded")
+
+    def _healthcheck_apply(self, transaction: _ApplyTransaction) -> None:
+        plan = transaction.plan
+        self.state.step(transaction.operation_id, plan.app_id, "healthcheck", "running")
+        self.health.wait(
+            plan.app_id, transaction.app_dir, plan.target_version, transaction.storage_paths
+        )
+        self.state.step(transaction.operation_id, plan.app_id, "healthcheck", "succeeded")
+
+    def _run_post_apply_hooks(self, transaction: _ApplyTransaction) -> None:
+        if transaction.plan.action == "install":
+            self._run_apply_hook(transaction, "post_install")
+        elif transaction.plan.action in {"upgrade", "downgrade"}:
+            self._run_apply_hook(transaction, "post_upgrade")
+        self._run_apply_hook(transaction, "post_apply")
+
+    def _commit_apply(self, transaction: _ApplyTransaction) -> None:
+        plan = transaction.plan
+        module = self.catalog.get(plan.app_id)
+        self.state.step(transaction.operation_id, plan.app_id, "commit", "running")
+        configured_checksum = deployment_checksum(
+            module.checksum, self.config.get("apps", {}).get(plan.app_id, {})
+        )
+        self.version_lock.update_app(
+            plan.app_id, plan.target_version, configured_checksum, transaction.image_lock
+        )
+        self.state.upsert_application(
+            plan.app_id,
+            version=plan.target_version,
+            enabled=True,
+            uses_nas=transaction.uses_nas,
+            module_schema=int(module.raw["schema_version"]),
+            module_checksum=configured_checksum,
+            storage_paths=transaction.storage_paths,
+            image_lock=transaction.image_lock,
+        )
+        self.state.step(transaction.operation_id, plan.app_id, "commit", "succeeded")
+
+    def _execute_apply_transaction(self, transaction: _ApplyTransaction) -> None:
+        self._precheck_apply(transaction)
+        self._create_safety_backup(transaction)
+        self._configure_apply(transaction)
+        self._run_pre_apply_hooks(transaction)
+        self._deploy_apply(transaction)
+        self._healthcheck_apply(transaction)
+        self._run_post_apply_hooks(transaction)
+        self._commit_apply(transaction)
+
+    def _record_rollback_step(
+        self, transaction: _ApplyTransaction, status: str, detail: str = ""
+    ) -> None:
+        try:
+            self.state.step(
+                transaction.operation_id, transaction.plan.app_id, "rollback", status, detail
+            )
+        except Exception as secondary:
+            if self.logger is not None:
+                self.logger.warning(
+                    "No se pudo registrar el estado secundario del rollback de %s: %s",
+                    transaction.plan.app_id,
+                    secondary,
+                )
+
+    def _restore_safety_backup(self, transaction: _ApplyTransaction) -> None:
+        if not transaction.safety_backup or not transaction.installed:
+            return
+        app_id = transaction.plan.app_id
+        materialized_root = Path(
+            tempfile.mkdtemp(prefix=f"rollback-{app_id}-", dir=self.context.paths.state_dir)
+        )
+        try:
+            payload, snapshot_root = self.backup.materialize(
+                str(transaction.safety_backup["path"]), materialized_root
+            )
+            self.hooks.run(
+                app_id,
+                "restore",
+                version=transaction.installed["version"],
+                app_dir=transaction.app_dir,
+                storage_paths=transaction.installed["storage_paths"],
+                timeout=86400,
+                restore_source=payload,
+                restore_snapshot_root=snapshot_root,
+            )
+        finally:
+            shutil.rmtree(materialized_root, ignore_errors=True)
+
+    def _restart_previous_deployment(self, transaction: _ApplyTransaction) -> None:
+        if not transaction.installed:
+            self._cleanup_new_storage(transaction.storage_existence)
+            self._restore_project(
+                transaction.project_snapshot, transaction.app_dir, transaction.app_dir_existed
+            )
+            return
+        self.docker.compose(
+            transaction.app_dir,
+            ["up", "-d", "--remove-orphans"],
+            check=False,
+            timeout=1800,
+        )
+        self.health.wait(
+            transaction.plan.app_id,
+            transaction.app_dir,
+            transaction.installed["version"],
+            transaction.installed["storage_paths"],
+        )
+
+    def _rollback_apply(
+        self, transaction: _ApplyTransaction, primary_error: BaseException
+    ) -> None:
+        self._record_rollback_step(transaction, "running", str(primary_error))
+        try:
+            if transaction.deployment_started:
+                self.docker.compose(transaction.app_dir, ["down"], check=False, timeout=600)
+            self._restore_project(
+                transaction.project_snapshot, transaction.app_dir, transaction.app_dir_existed
+            )
+            self._restore_control_plane(
+                transaction.plan.app_id,
+                transaction.config_snapshot,
+                transaction.lock_snapshot,
+                transaction.installed,
+                transaction.secret_snapshot,
+            )
+            self._restore_safety_backup(transaction)
+            self._restart_previous_deployment(transaction)
+            self._record_rollback_step(transaction, "succeeded")
+        except BaseException as rollback_error:
+            self._record_rollback_step(transaction, "failed", str(rollback_error))
+            raise RollbackError(
+                f"Falló {transaction.plan.app_id} y también su rollback: {rollback_error}",
+                primary_error=primary_error,
+                rollback_error=rollback_error,
+            ) from rollback_error
+
+    def apply_one(self, operation_id: str, plan: ApplicationPlan) -> None:
+        lock_path = self.context.paths.locks_dir / "apps" / f"{plan.app_id}.lock"
         with file_lock(lock_path, timeout=30):
-            installed = deepcopy(self.state.application(app_id))
-            config_snapshot = deepcopy(self.config)
-            lock_snapshot = deepcopy(self.version_lock.data)
-            secret_snapshot = self._secret_snapshot(app_id)
-            app_dir = Path(self.config["local_root"]) / app_id
-            app_dir_existed = app_dir.is_dir()
-            project_snapshot = self._snapshot_project(app_dir)
-            safety_backup: dict[str, Any] | None = None
-            deployment_started = False
-            storage_existence: dict[str, bool] = {}
+            transaction = self._new_apply_transaction(operation_id, plan)
             try:
-                self.state.step(operation_id, app_id, "precheck", "running")
-                self._check_ports(app_id)
-                candidate_paths, _ = self.storage.resolve_paths(app_id, self.catalog)
-                storage_existence = {path: Path(path).exists() for path in candidate_paths.values()}
-                self.state.step(operation_id, app_id, "precheck", "succeeded")
-                if (
-                    installed
-                    and plan.action in {"upgrade", "downgrade", "reconfigure"}
-                    and module.backup.get("supported")
-                ):
-                    self.state.step(operation_id, app_id, "safety-backup", "running")
-                    safety_backup = self.backup.create(app_id, reason=f"pre-{plan.action}", retention=False)
-                    self.state.step(
-                        operation_id,
-                        app_id,
-                        "safety-backup",
-                        "succeeded",
-                        safety_backup["backup_id"],
-                    )
-                self.state.step(operation_id, app_id, "configure", "running")
-                app_dir, storage_paths, uses_nas = self._configure(app_id, plan.target_version)
-                self.state.step(operation_id, app_id, "configure", "succeeded")
-                self.hooks.run(
-                    app_id,
-                    "pre_apply",
-                    version=plan.target_version,
-                    app_dir=app_dir,
-                    storage_paths=storage_paths,
-                )
-                if plan.action == "install":
-                    self.hooks.run(
-                        app_id,
-                        "pre_install",
-                        version=plan.target_version,
-                        app_dir=app_dir,
-                        storage_paths=storage_paths,
-                    )
-                elif plan.action in {"upgrade", "downgrade"}:
-                    self.hooks.run(
-                        app_id,
-                        "pre_upgrade",
-                        version=plan.target_version,
-                        app_dir=app_dir,
-                        storage_paths=storage_paths,
-                    )
-                self.state.step(operation_id, app_id, "pull", "running")
-                self.pull(app_id, plan.target_version)
-                image_lock = self.docker.write_image_lock(app_dir)
-                self.state.step(operation_id, app_id, "pull", "succeeded")
-                self.state.step(operation_id, app_id, "deploy", "running")
-                deployment_started = True
-                self.docker.compose(app_dir, ["up", "-d", "--remove-orphans"], timeout=3600)
-                self.state.step(operation_id, app_id, "deploy", "succeeded")
-                self.state.step(operation_id, app_id, "healthcheck", "running")
-                self.health.wait(app_id, app_dir, plan.target_version, storage_paths)
-                self.state.step(operation_id, app_id, "healthcheck", "succeeded")
-                if plan.action == "install":
-                    self.hooks.run(
-                        app_id,
-                        "post_install",
-                        version=plan.target_version,
-                        app_dir=app_dir,
-                        storage_paths=storage_paths,
-                    )
-                elif plan.action in {"upgrade", "downgrade"}:
-                    self.hooks.run(
-                        app_id,
-                        "post_upgrade",
-                        version=plan.target_version,
-                        app_dir=app_dir,
-                        storage_paths=storage_paths,
-                    )
-                self.hooks.run(
-                    app_id,
-                    "post_apply",
-                    version=plan.target_version,
-                    app_dir=app_dir,
-                    storage_paths=storage_paths,
-                )
-                self.state.step(operation_id, app_id, "commit", "running")
-                configured_checksum = deployment_checksum(module.checksum, self.config.get("apps", {}).get(app_id, {}))
-                self.version_lock.update_app(app_id, plan.target_version, configured_checksum, image_lock)
-                self.state.upsert_application(
-                    app_id,
-                    version=plan.target_version,
-                    enabled=True,
-                    uses_nas=uses_nas,
-                    module_schema=int(module.raw["schema_version"]),
-                    module_checksum=configured_checksum,
-                    storage_paths=storage_paths,
-                    image_lock=image_lock,
-                )
-                self.state.step(operation_id, app_id, "commit", "succeeded")
-            except BaseException as exc:
-                try:
-                    self.state.step(operation_id, app_id, "rollback", "running", str(exc))
-                except BaseException:
-                    pass
-                try:
-                    if deployment_started:
-                        self.docker.compose(app_dir, ["down"], check=False, timeout=600)
-                    self._restore_project(project_snapshot, app_dir, app_dir_existed)
-                    self._restore_control_plane(
-                        app_id,
-                        config_snapshot,
-                        lock_snapshot,
-                        installed,
-                        secret_snapshot,
-                    )
-                    if safety_backup and installed:
-                        materialized_root = Path(
-                            tempfile.mkdtemp(prefix=f"rollback-{app_id}-", dir=self.context.paths.state_dir)
-                        )
-                        try:
-                            payload, snapshot_root = self.backup.materialize(
-                                safety_backup["path"], materialized_root
-                            )
-                            self.hooks.run(
-                                app_id,
-                                "restore",
-                                version=installed["version"],
-                                app_dir=app_dir,
-                                storage_paths=installed["storage_paths"],
-                                timeout=86400,
-                                restore_source=payload,
-                                restore_snapshot_root=snapshot_root,
-                            )
-                        finally:
-                            shutil.rmtree(materialized_root, ignore_errors=True)
-                    if installed:
-                        self.docker.compose(
-                            app_dir,
-                            ["up", "-d", "--remove-orphans"],
-                            check=False,
-                            timeout=1800,
-                        )
-                        self.health.wait(
-                            app_id,
-                            app_dir,
-                            installed["version"],
-                            installed["storage_paths"],
-                        )
-                    else:
-                        self._cleanup_new_storage(storage_existence)
-                        self._restore_project(project_snapshot, app_dir, app_dir_existed)
-                    try:
-                        self.state.step(operation_id, app_id, "rollback", "succeeded")
-                    except BaseException:
-                        pass
-                except BaseException as rollback_exc:
-                    try:
-                        self.state.step(operation_id, app_id, "rollback", "failed", str(rollback_exc))
-                    except BaseException:
-                        pass
-                    raise RollbackError(
-                        f"Falló {app_id} y también su rollback: {rollback_exc}"
-                    ) from rollback_exc
+                self._execute_apply_transaction(transaction)
+            except BaseException as primary_error:
+                self._rollback_apply(transaction, primary_error)
                 raise
             finally:
-                shutil.rmtree(project_snapshot, ignore_errors=True)
+                shutil.rmtree(transaction.project_snapshot, ignore_errors=True)
+

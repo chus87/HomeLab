@@ -637,9 +637,6 @@ class ApplyBackup:
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
 
-    def refresh_config(self, config: dict[str, Any]) -> None:
-        self.config = config
-
 
 class ApplyHooks:
     def __init__(self, context: AppContext, config: dict[str, Any], fail_stage: str) -> None:
@@ -775,6 +772,12 @@ def build_apply_executor(tmp_path: Path, monkeypatch, fail_stage: str):
         hooks,  # type: ignore[arg-type]
         ApplyHealth(fail_stage),  # type: ignore[arg-type]
         backup,  # type: ignore[arg-type]
+        service_factory=lambda updated: (
+            ApplyStorage(updated, data_path),
+            ApplyHooks(context, updated, fail_stage),
+            ApplyHealth(fail_stage),
+            ApplyBackup(updated),
+        ),
     )
     if fail_stage == "precheck":
         executor._check_ports = (  # type: ignore[method-assign]

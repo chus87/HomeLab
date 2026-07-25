@@ -82,8 +82,10 @@ def test_runtime_reload_rebuilds_config_dependent_services(
         assert runtime.config["network"]["proxy_name"] == "proxy-reloaded"
         assert runtime.storage is not previous_storage
         assert runtime.backup is not previous_backup
-        assert runtime.storage.config is runtime.config
-        assert runtime.backup.config is runtime.config
+        assert runtime.storage.config == runtime.config
+        assert runtime.storage.config is not runtime.config
+        assert runtime.backup.config == runtime.config
+        assert runtime.backup.config is not runtime.config
     finally:
         runtime.close()
 

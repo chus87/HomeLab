@@ -31,7 +31,17 @@ def run_development_command(context: AppContext, command: str, args: argparse.Na
             raise ValidationError(f"Plantilla desconocida: {args.template}")
         shutil.copytree(template, target)
         command_line = [sys.executable, str(root / "tools/scaffold.py"), str(target), args.app_id]
-        for key, value in (("name", args.name), ("description", args.description), ("category", args.category), ("homepage", args.homepage), ("image", args.image), ("repository", args.repository), ("provider", args.provider), ("recommended", args.recommended)):
+        options = (
+            ("name", args.name),
+            ("description", args.description),
+            ("category", args.category),
+            ("homepage", args.homepage),
+            ("image", args.image),
+            ("repository", args.repository),
+            ("provider", args.provider),
+            ("recommended", args.recommended),
+        )
+        for key, value in options:
             if value is not None:
                 command_line += [f"--{key}", str(value)]
         if args.port is not None:

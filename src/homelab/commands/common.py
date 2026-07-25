@@ -16,21 +16,7 @@ from ..versions import normalize_version
 
 
 def reload_runtime(runtime: Runtime) -> None:
-    reload_method = getattr(runtime, "reload", None)
-    if callable(reload_method):
-        reload_method()
-        return
-    store = getattr(runtime, "config_store", None)
-    load_method = getattr(store, "load", None)
-    if callable(load_method):
-        runtime.config = load_method()
-    elif hasattr(store, "data"):
-        runtime.config = store.data
-    refresh_method = getattr(runtime, "refresh_config", None)
-    if callable(refresh_method):
-        refresh_method()
-        return
-    raise RuntimeError("El runtime no permite recargar la configuración")
+    runtime.reload()
 
 
 def source_root() -> Path:

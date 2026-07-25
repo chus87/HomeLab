@@ -40,7 +40,7 @@ test-unit: syntax
 	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider tests/python
 
 test-coverage: syntax
-	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$$tmp/.coverage" PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-report=term --cov-fail-under=60 tests/python
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$$tmp/.coverage" PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-branch --cov-report=term-missing --cov-report=xml --cov-report=json --cov-report=html --cov-fail-under=70 tests/python
 
 # Regresiones de operaciones destructivas, rollback y reanudación.
 test-resilience: syntax

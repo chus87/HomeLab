@@ -1,24 +1,25 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
 from .models.operation import OperationRecord, OperationStep
+from .types import JsonObject
 
 
 class PlanStateRepository(Protocol):
-    def applications(self) -> dict[str, dict[str, Any]]: ...
+    def applications(self) -> dict[str, JsonObject]: ...
 
 
 class OperationRepository(PlanStateRepository, Protocol):
-    def application(self, app_id: str) -> dict[str, Any] | None: ...
+    def application(self, app_id: str) -> JsonObject | None: ...
 
     def begin_operation(
         self,
         command: str,
         *,
-        plan: Mapping[str, Any] | None = None,
+        plan: JsonObject | None = None,
         parent_operation_id: str | None = None,
         retry_of: str | None = None,
     ) -> str: ...
@@ -56,10 +57,10 @@ class OperationRepository(PlanStateRepository, Protocol):
         module_schema: int,
         module_checksum: str,
         storage_paths: dict[str, str],
-        image_lock: list[dict[str, Any]],
+        image_lock: list[JsonObject],
     ) -> None: ...
 
-    def restore_application(self, app_id: str, snapshot: dict[str, Any] | None) -> None: ...
+    def restore_application(self, app_id: str, snapshot: JsonObject | None) -> None: ...
 
 
 class OperationHistoryRepository(OperationRepository, Protocol):
@@ -73,22 +74,22 @@ class OperationHistoryRepository(OperationRepository, Protocol):
 
     def operation_step_detail(self, operation_id: str, app_id: str, step: str) -> str | None: ...
 
-    def backup(self, backup_id: str) -> dict[str, Any] | None: ...
+    def backup(self, backup_id: str) -> JsonObject | None: ...
 
     def resumable_operation_record(self, command: str = "apply") -> OperationRecord | None: ...
 
     def mark_operation_rolled_back(self, operation_id: str, rollback_operation_id: str) -> None: ...
 
 
-ConfigMutator = Callable[[dict[str, Any]], dict[str, Any]]
+ConfigMutator = Callable[[JsonObject], JsonObject]
 
 
 class ConfigurationRepository(Protocol):
-    def load(self) -> dict[str, Any]: ...
+    def load(self) -> JsonObject: ...
 
-    def save(self, data: dict[str, Any]) -> None: ...
+    def save(self, data: JsonObject) -> None: ...
 
-    def update(self, mutator: ConfigMutator) -> dict[str, Any]: ...
+    def update(self, mutator: ConfigMutator) -> JsonObject: ...
 
 
 class ContainerRuntime(Protocol):
@@ -105,3 +106,45 @@ class ContainerRuntime(Protocol):
     def pull_references(self, references: Sequence[str]) -> None: ...
 
     def write_image_lock(self, app_dir: Path) -> list[dict[str, str]]: ...
+
+
+class ApplyStorage(Protocol):
+    def resolve_paths(self, app_id: str, catalog: Any) -> tuple[dict[str, str], bool]: ...
+
+    def prepare_paths(self, app_id: str, catalog: Any, paths: dict[str, str]) -> None: ...
+
+
+class ApplyHooks(Protocol):
+    def run(
+        self,
+        app_id: str,
+        hook: str,
+        *,
+        version: str,
+        app_dir: Path,
+        storage_paths: dict[str, str],
+        timeout: float = 1800,
+        **context_paths: Any,
+    ) -> None: ...
+
+
+class ApplyHealth(Protocol):
+    def wait(self, app_id: str, app_dir: Path, version: str, storage_paths: dict[str, str]) -> None: ...
+
+
+class ApplyBackup(Protocol):
+    def create(
+        self,
+        app_id: str,
+        *,
+        reason: str = "manual",
+        retention: bool = True,
+    ) -> JsonObject: ...
+
+    def materialize(self, app_id: str, source: str) -> tuple[Path, Path]: ...
+
+
+ApplyServiceFactory = Callable[
+    [JsonObject],
+    tuple[ApplyStorage, ApplyHooks, ApplyHealth, ApplyBackup],
+]

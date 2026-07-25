@@ -30,9 +30,11 @@ class HookExecutor:
         restore_source: Path | None = None,
         restore_snapshot_root: Path | None = None,
         backup_external_file: Path | None = None,
+        config_override: dict[str, Any] | None = None,
     ) -> dict[str, str]:
+        config = config_override if config_override is not None else self.config
         module = self.catalog.get(app_id)
-        app_config = self.config.get("apps", {}).get(app_id, {})
+        app_config = config.get("apps", {}).get(app_id, {})
         features = app_config.get("features", [])
         supported_features = set(module.security.get("optional_features", []))
         unknown_features = set(features) - supported_features
@@ -54,14 +56,14 @@ class HookExecutor:
                 "HOMELAB_APP_DOMAIN": str(app_config.get("domain", "")),
                 "HOMELAB_APP_ACCESS": str(app_config.get("access", "none")),
                 "HOMELAB_APP_FEATURES_JSON": json.dumps(app_config.get("features", []), sort_keys=True),
-                "HOMELAB_ADMIN_USER": str(self.config["admin"]["user"]),
-                "HOMELAB_ADMIN_EMAIL": str(self.config["admin"]["email"]),
-                "HOMELAB_TIMEZONE": str(self.config["timezone"]),
-                "HOMELAB_SERVER_IP": str(self.config["network"]["server_ip"]),
-                "HOMELAB_PROXY_NETWORK": str(self.config["network"]["proxy_name"]),
-                "HOMELAB_BACKUP_ROOT": str(self.config["storage"]["backup_root"]),
-                "HOMELAB_STORAGE_MODE": str(self.config["storage"]["mode"]),
-                "HOMELAB_STORAGE_BACKEND": str(self.config["storage"]["active_backend"]),
+                "HOMELAB_ADMIN_USER": str(config["admin"]["user"]),
+                "HOMELAB_ADMIN_EMAIL": str(config["admin"]["email"]),
+                "HOMELAB_TIMEZONE": str(config["timezone"]),
+                "HOMELAB_SERVER_IP": str(config["network"]["server_ip"]),
+                "HOMELAB_PROXY_NETWORK": str(config["network"]["proxy_name"]),
+                "HOMELAB_BACKUP_ROOT": str(config["storage"]["backup_root"]),
+                "HOMELAB_STORAGE_MODE": str(config["storage"]["mode"]),
+                "HOMELAB_STORAGE_BACKEND": str(config["storage"]["active_backend"]),
                 "HOMELAB_APP_STORAGE_JSON": json.dumps(storage_paths, sort_keys=True),
             }
         )
@@ -75,7 +77,7 @@ class HookExecutor:
             environment["RESTORE_SOURCE"] = str(restore_source)
         if restore_snapshot_root:
             environment["RESTORE_SNAPSHOT_ROOT"] = str(restore_snapshot_root)
-        environment["HOMELAB_BACKUP_BACKEND"] = str(self.config["backup"]["backend"])
+        environment["HOMELAB_BACKUP_BACKEND"] = str(config["backup"]["backend"])
         return environment
 
     def run(

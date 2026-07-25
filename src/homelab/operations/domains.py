@@ -140,25 +140,21 @@ class DomainManager:
         self.state.restore_managed_proxy_hosts(restored_state)
 
     def _restore_post_domain_hooks(self, managed_snapshot: dict[str, dict[str, Any]]) -> None:
-        original = self.hooks.config
         restored_config = deepcopy(self.config)
-        try:
-            self.hooks.config = restored_config
-            for app_id, item in managed_snapshot.items():
-                installed = self.state.application(app_id)
-                if not installed or app_id not in self.catalog.modules:
-                    continue
-                restored_config.setdefault("apps", {}).setdefault(app_id, {})["domain"] = str(item["domain"])
-                self.hooks.run(
-                    app_id,
-                    "post_domain",
-                    version=installed["version"],
-                    app_dir=Path(self.config["local_root"]) / app_id,
-                    storage_paths=installed["storage_paths"],
-                    timeout=300,
-                )
-        finally:
-            self.hooks.config = original
+        for app_id, item in managed_snapshot.items():
+            installed = self.state.application(app_id)
+            if not installed or app_id not in self.catalog.modules:
+                continue
+            restored_config.setdefault("apps", {}).setdefault(app_id, {})["domain"] = str(item["domain"])
+            self.hooks.run(
+                app_id,
+                "post_domain",
+                version=installed["version"],
+                app_dir=Path(self.config["local_root"]) / app_id,
+                storage_paths=installed["storage_paths"],
+                timeout=300,
+                config_override=restored_config,
+            )
 
     def apply(self) -> None:
         npm_state = self.state.application("nginx-proxy-manager")
@@ -328,116 +324,172 @@ class DomainManager:
         except ValueError as exc:
             raise ValidationError(f"Subred LAN no válida: {raw}") from exc
 
-    def _apply_proxy_hosts(
-        self, npm: NpmClient, certificate_id: int, journal: list[_ProxyMutation] | None = None
-    ) -> None:
-        journal = journal if journal is not None else []
-        assigned_domains: dict[str, str] = {}
-        for candidate_id, candidate in self.config.get("apps", {}).items():
-            if candidate_id not in self.catalog.modules or not candidate.get("selected"):
-                continue
-            candidate_module = self.catalog.get(candidate_id)
-            candidate_access = str(candidate.get("access", "none"))
-            candidate_domain = str(candidate.get("domain", ""))
-            if (
-                not candidate_module.proxy.enabled
-                or candidate_id == "nginx-proxy-manager"
-                or candidate_access == "none"
-                or not candidate_domain
-            ):
-                continue
-            normalized = validate_domain(candidate_domain)
-            if normalized in assigned_domains and assigned_domains[normalized] != candidate_id:
-                raise ConflictError(
-                    f"El dominio {normalized} está asignado a "
-                    f"{assigned_domains[normalized]} y {candidate_id}"
-                )
-            assigned_domains[normalized] = candidate_id
-
-        existing = npm.list_proxy_hosts()
-        by_domain: dict[str, dict[str, Any]] = {}
-        by_id = {int(item.get("id", 0)): item for item in existing if item.get("id")}
-        for item in existing:
-            for domain in item.get("domain_names", []):
-                by_domain[str(domain)] = item
-        managed = self.state.managed_proxy_hosts()
-        desired_apps: set[str] = set()
-        base = str(self.config["duckdns"].get("base_domain", ""))
-        for app_id, item in self.config.get("apps", {}).items():
-            if app_id not in self.catalog.modules or not item.get("selected"):
+    def _assigned_proxy_domains(self) -> dict[str, str]:
+        assigned: dict[str, str] = {}
+        for app_id, settings in self.config.get("apps", {}).items():
+            if app_id not in self.catalog.modules or not settings.get("selected"):
                 continue
             module = self.catalog.get(app_id)
-            if not module.proxy.enabled or app_id == "nginx-proxy-manager":
+            access = str(settings.get("access", "none"))
+            domain = str(settings.get("domain", ""))
+            if not module.proxy.enabled or app_id == "nginx-proxy-manager" or access == "none" or not domain:
                 continue
-            access = str(item.get("access", "none"))
-            domain = str(item.get("domain", ""))
-            if access == "none" or not domain:
-                continue
-            desired_apps.add(app_id)
-            domain = validate_domain(domain)
-            advanced_path = module.module_dir / "nginx-advanced.conf"
-            advanced = advanced_path.read_text(encoding="utf-8") if advanced_path.is_file() else ""
-            if access == "lan":
-                advanced = advanced.rstrip() + f"\nallow {self._lan_subnet()};\ndeny all;\n"
-            use_certificate = 0
-            if certificate_id and base and domain.endswith("." + base) and "." not in domain.removesuffix("." + base):
-                use_certificate = certificate_id
-            request = ProxyHostRequest(
-                domain=domain,
-                forward_host=module.proxy.host,
-                forward_port=module.proxy.port,
-                scheme=module.proxy.scheme,
-                websocket=module.proxy.websocket,
-                access=access,
-                advanced=advanced,
-                certificate_id=use_certificate,
-            )
-            existing_item = by_domain.get(domain)
-            managed_item = managed.get(app_id)
-            if existing_item and not managed_item:
-                raise ConflictError(f"{domain} ya existe en NPM y no fue creado por Homelab Installer")
-            if existing_item and managed_item and int(existing_item.get("id", 0)) != int(
-                managed_item.get("remote_id") or 0
-            ):
-                raise ConflictError(f"{domain} coincide con un Proxy Host manual")
-            if managed_item and managed_item.get("remote_id"):
-                managed_id = int(managed_item["remote_id"])
-                previous_host = by_id.get(managed_id)
-                if previous_host is None:
-                    raise ConflictError(f"El Proxy Host gestionado de {app_id} ya no existe en NPM")
-                response = npm.update_proxy_host(managed_id, request)
-                remote_id = int(response.get("id", 0))
-                if not remote_id:
-                    raise CommandError(f"NPM no ha confirmado el Proxy Host {domain}")
-                journal.append(_ProxyMutation("update", app_id, remote_id, deepcopy(previous_host)))
-            else:
-                response = npm.create_proxy_host(request)
-                remote_id = int(response.get("id", 0))
-                if not remote_id:
-                    raise CommandError(f"NPM no ha confirmado el Proxy Host {domain}")
+            normalized = validate_domain(domain)
+            owner = assigned.get(normalized)
+            if owner is not None and owner != app_id:
+                raise ConflictError(f"El dominio {normalized} está asignado a {owner} y {app_id}")
+            assigned[normalized] = app_id
+        return assigned
+
+    @staticmethod
+    def _index_proxy_hosts(
+        existing: list[dict[str, Any]],
+    ) -> tuple[dict[str, dict[str, Any]], dict[int, dict[str, Any]]]:
+        by_domain: dict[str, dict[str, Any]] = {}
+        by_id: dict[int, dict[str, Any]] = {}
+        for host in existing:
+            remote_id = int(host.get("id", 0) or 0)
+            if remote_id:
+                by_id[remote_id] = host
+            domains = host.get("domain_names", [])
+            if isinstance(domains, list):
+                for domain in domains:
+                    by_domain[str(domain).lower()] = host
+        return by_domain, by_id
+
+    def _proxy_request(
+        self,
+        app_id: str,
+        settings: dict[str, Any],
+        certificate_id: int,
+        base_domain: str,
+    ) -> ProxyHostRequest:
+        module = self.catalog.get(app_id)
+        domain = validate_domain(str(settings.get("domain", "")))
+        advanced_path = module.module_dir / "nginx-advanced.conf"
+        advanced = advanced_path.read_text(encoding="utf-8") if advanced_path.is_file() else ""
+        access = str(settings.get("access", "none"))
+        if access == "lan":
+            advanced = advanced.rstrip() + f"\nallow {self._lan_subnet()};\ndeny all;\n"
+        use_certificate = 0
+        if (
+            certificate_id
+            and base_domain
+            and domain.endswith("." + base_domain)
+            and "." not in domain.removesuffix("." + base_domain)
+        ):
+            use_certificate = certificate_id
+        return ProxyHostRequest(
+            domain=domain,
+            forward_host=module.proxy.host,
+            forward_port=module.proxy.port,
+            scheme=module.proxy.scheme,
+            websocket=module.proxy.websocket,
+            access=access,
+            advanced=advanced,
+            certificate_id=use_certificate,
+        )
+
+    def _reconcile_proxy_host(
+        self,
+        npm: NpmClient,
+        app_id: str,
+        request: ProxyHostRequest,
+        existing_by_domain: dict[str, dict[str, Any]],
+        existing_by_id: dict[int, dict[str, Any]],
+        managed: dict[str, dict[str, Any]],
+        journal: list[_ProxyMutation],
+    ) -> int:
+        existing = existing_by_domain.get(request.domain)
+        managed_item = managed.get(app_id)
+        if existing and not managed_item:
+            raise ConflictError(f"{request.domain} ya existe en NPM y no fue creado por Homelab Installer")
+        if existing and managed_item and int(existing.get("id", 0)) != int(managed_item.get("remote_id") or 0):
+            raise ConflictError(f"{request.domain} coincide con un Proxy Host manual")
+
+        if managed_item and managed_item.get("remote_id"):
+            managed_id = int(managed_item["remote_id"])
+            previous = existing_by_id.get(managed_id)
+            if previous is None:
+                raise ConflictError(f"El Proxy Host gestionado de {app_id} ya no existe en NPM")
+            response = npm.update_proxy_host(managed_id, request)
+            remote_id = int(response.get("id", 0))
+            if remote_id:
+                journal.append(_ProxyMutation("update", app_id, remote_id, deepcopy(previous)))
+        else:
+            response = npm.create_proxy_host(request)
+            remote_id = int(response.get("id", 0))
+            if remote_id:
                 journal.append(_ProxyMutation("create", app_id, remote_id))
-            self.state.set_managed_proxy(app_id, domain, remote_id, use_certificate or None)
-            installed = self.state.application(app_id)
-            if installed:
-                self.hooks.run(
-                    app_id,
-                    "post_domain",
-                    version=installed["version"],
-                    app_dir=Path(self.config["local_root"]) / app_id,
-                    storage_paths=installed["storage_paths"],
-                    timeout=300,
-                )
+        if not remote_id:
+            raise CommandError(f"NPM no ha confirmado el Proxy Host {request.domain}")
+        return remote_id
+
+    def _run_post_domain_hook(self, app_id: str) -> None:
+        installed = self.state.application(app_id)
+        if not installed:
+            return
+        self.hooks.run(
+            app_id,
+            "post_domain",
+            version=installed["version"],
+            app_dir=Path(self.config["local_root"]) / app_id,
+            storage_paths=installed["storage_paths"],
+            timeout=300,
+        )
+
+    def _remove_stale_proxy_hosts(
+        self,
+        npm: NpmClient,
+        desired_apps: set[str],
+        managed: dict[str, dict[str, Any]],
+        existing_by_id: dict[int, dict[str, Any]],
+        journal: list[_ProxyMutation],
+    ) -> None:
         for app_id, item in managed.items():
             if app_id in desired_apps:
                 continue
             remote_id = int(item.get("remote_id") or 0)
             if remote_id:
-                previous_host = by_id.get(remote_id)
-                if previous_host is None:
+                previous = existing_by_id.get(remote_id)
+                if previous is None:
                     raise ConflictError(f"El Proxy Host gestionado de {app_id} ya no existe en NPM")
                 npm.delete_proxy_host(remote_id)
-                journal.append(_ProxyMutation("delete", app_id, remote_id, deepcopy(previous_host)))
+                journal.append(_ProxyMutation("delete", app_id, remote_id, deepcopy(previous)))
             self.state.remove_managed_proxy(app_id)
+
+    def _apply_proxy_hosts(
+        self, npm: NpmClient, certificate_id: int, journal: list[_ProxyMutation] | None = None
+    ) -> None:
+        mutations = journal if journal is not None else []
+        assigned = self._assigned_proxy_domains()
+        existing_by_domain, existing_by_id = self._index_proxy_hosts(npm.list_proxy_hosts())
+        managed = self.state.managed_proxy_hosts()
+        base_domain = str(self.config["duckdns"].get("base_domain", ""))
+        desired_apps: set[str] = set()
+
+        for domain, app_id in assigned.items():
+            settings = self.config["apps"][app_id]
+            request = self._proxy_request(app_id, settings, certificate_id, base_domain)
+            remote_id = self._reconcile_proxy_host(
+                npm,
+                app_id,
+                request,
+                existing_by_domain,
+                existing_by_id,
+                managed,
+                mutations,
+            )
+            desired_apps.add(app_id)
+            self.state.set_managed_proxy(
+                app_id,
+                domain,
+                remote_id,
+                request.certificate_id or None,
+            )
+            self._run_post_domain_hook(app_id)
+
+        self._remove_stale_proxy_hosts(npm, desired_apps, managed, existing_by_id, mutations)
 
     def _write_docs(self) -> None:
         root = Path(self.config["local_root"])

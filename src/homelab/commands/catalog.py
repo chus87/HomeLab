@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import argparse
-from typing import Any
+
+from ..types import JsonObject
 
 from ..errors import ConfigurationError, ValidationError
 from ..runtime import Runtime
@@ -20,102 +21,186 @@ def cmd_catalog(runtime: Runtime, _args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_apps(runtime: Runtime, args: argparse.Namespace) -> int:
-    action = args.apps_action or "select"
-    active = sorted(runtime.catalog.active().values(), key=lambda item: (item.order, item.name.lower()))
-    if action == "list":
-        rows = []
-        installed = runtime.state.applications()
-        for module in active:
-            item = runtime.config["apps"][module.id]
-            rows.append((module.id, "sí" if item["selected"] else "no", installed.get(module.id, {}).get("version", "—") if installed.get(module.id) else "—", module.name))
-        runtime.ui.table(["ID", "Seleccionada", "Instalada", "Aplicación"], rows)
-        return 0
-    if action == "enabled":
-        for app_id in selected_ids(runtime):
-            runtime.ui.print(app_id)
-        return 0
-    if action == "features":
-        module = runtime.catalog.get(args.app_id)
-        supported = tuple(str(item) for item in module.security.get("optional_features", []))
-        enabled = set(runtime.config["apps"][module.id].get("features", []))
-        rows = [(feature, "sí" if feature in enabled else "no") for feature in supported]
-        if runtime.context.output_json:
-            runtime.ui.json({"application": module.id, "features": [{"id": item[0], "enabled": item[1] == "sí"} for item in rows]})
-        elif rows:
-            runtime.ui.table(["Función", "Activada"], rows)
+def _active_apps(runtime: Runtime):
+    return sorted(
+        runtime.catalog.active().values(),
+        key=lambda item: (item.order, item.name.lower()),
+    )
+
+
+def _list_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
+    installed = runtime.state.applications()
+    rows = []
+    for module in _active_apps(runtime):
+        item = runtime.config["apps"][module.id]
+        installed_item = installed.get(module.id)
+        rows.append(
+            (
+                module.id,
+                "sí" if item["selected"] else "no",
+                installed_item.get("version", "—") if installed_item else "—",
+                module.name,
+            )
+        )
+    runtime.ui.table(["ID", "Seleccionada", "Instalada", "Aplicación"], rows)
+    return 0
+
+
+def _list_enabled_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
+    for app_id in selected_ids(runtime):
+        runtime.ui.print(app_id)
+    return 0
+
+
+def _show_app_features(runtime: Runtime, args: argparse.Namespace) -> int:
+    module = runtime.catalog.get(args.app_id)
+    supported = tuple(str(item) for item in module.security.get("optional_features", []))
+    enabled = set(runtime.config["apps"][module.id].get("features", []))
+    rows = [(feature, "sí" if feature in enabled else "no") for feature in supported]
+    if runtime.context.output_json:
+        runtime.ui.json(
+            {
+                "application": module.id,
+                "features": [
+                    {"id": feature, "enabled": state == "sí"}
+                    for feature, state in rows
+                ],
+            }
+        )
+    elif rows:
+        runtime.ui.table(["Función", "Activada"], rows)
+    else:
+        runtime.ui.print(f"{module.id} no declara funciones opcionales")
+    return 0
+
+
+def _set_app_feature(runtime: Runtime, args: argparse.Namespace) -> int:
+    module = runtime.catalog.get(args.app_id)
+    supported = set(str(item) for item in module.security.get("optional_features", []))
+    if args.feature not in supported:
+        raise ValidationError(f"{module.id}: función no soportada: {args.feature}")
+    enable = args.state == "enable"
+
+    def mutate_feature(data: JsonObject) -> JsonObject:
+        app_config = data["apps"][module.id]
+        assert isinstance(app_config, dict)
+        features = set(app_config.get("features", []))
+        if enable:
+            features.add(args.feature)
         else:
-            runtime.ui.print(f"{module.id} no declara funciones opcionales")
-        return 0
-    if action == "feature":
-        module = runtime.catalog.get(args.app_id)
-        supported = set(str(item) for item in module.security.get("optional_features", []))
-        if args.feature not in supported:
-            raise ValidationError(f"{module.id}: función no soportada: {args.feature}")
-        enable = args.state == "enable"
+            features.discard(args.feature)
+        app_config["features"] = sorted(features)
+        return data
 
-        def mutate_feature(data: dict[str, Any]) -> dict[str, Any]:
-            features = set(data["apps"][module.id].get("features", []))
-            if enable:
-                features.add(args.feature)
-            else:
-                features.discard(args.feature)
-            data["apps"][module.id]["features"] = sorted(features)
-            return data
+    runtime.config_store.update(mutate_feature)
+    reload_runtime(runtime)
+    state = "activada" if enable else "desactivada"
+    runtime.ui.ok(
+        f"{module.id}/{args.feature}: {state}. Ejecuta homelab plan y homelab apply."
+    )
+    return 0
 
-        runtime.config_store.update(mutate_feature)
-        reload_runtime(runtime)
-        state = "activada" if enable else "desactivada"
-        runtime.ui.ok(f"{module.id}/{args.feature}: {state}. Ejecuta homelab plan y homelab apply.")
-        return 0
-    if action in {"enable", "disable"}:
-        if not args.app_ids:
-            raise ValidationError(f"apps {action} necesita una aplicación")
-        selected = action == "enable"
 
-        def mutate(data: dict[str, Any]) -> dict[str, Any]:
-            for app_id in args.app_ids:
-                runtime.catalog.get(app_id)
-                data["apps"][app_id]["selected"] = selected
-            if selected:
-                closure = runtime.catalog.closure(app_id for app_id, item in data["apps"].items() if item.get("selected"))
-                for app_id in closure:
-                    data["apps"][app_id]["selected"] = True
-            return data
+def _set_apps_enabled(runtime: Runtime, args: argparse.Namespace) -> int:
+    action = args.apps_action
+    if not args.app_ids:
+        raise ValidationError(f"apps {action} necesita una aplicación")
+    selected = action == "enable"
 
-        runtime.config_store.update(mutate)
-        reload_runtime(runtime)
+    def mutate(data: JsonObject) -> JsonObject:
+        apps = data["apps"]
+        assert isinstance(apps, dict)
+        for app_id in args.app_ids:
+            runtime.catalog.get(app_id)
+            app_config = apps[app_id]
+            assert isinstance(app_config, dict)
+            app_config["selected"] = selected
         if selected:
-            runtime.ui.ok("Selección guardada. Ejecuta homelab plan y homelab apply para iniciar los servicios.")
-        else:
-            runtime.ui.ok("Selección guardada. Ejecuta homelab plan y homelab apply para detener los servicios.")
-        return 0
+            closure = runtime.catalog.closure(
+                app_id
+                for app_id, item in apps.items()
+                if isinstance(item, dict) and item.get("selected")
+            )
+            for app_id in closure:
+                app_config = apps[app_id]
+                assert isinstance(app_config, dict)
+                app_config["selected"] = True
+        return data
+
+    runtime.config_store.update(mutate)
+    reload_runtime(runtime)
+    verb = "iniciar" if selected else "detener"
+    runtime.ui.ok(
+        f"Selección guardada. Ejecuta homelab plan y homelab apply para {verb} los servicios."
+    )
+    return 0
+
+
+def _select_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
     if runtime.context.non_interactive:
         raise ConfigurationError("apps select requiere una terminal interactiva")
+    active = _active_apps(runtime)
     runtime.ui.header("SELECCIÓN DE APLICACIONES")
     installed = runtime.state.applications()
     rows = []
     for index, module in enumerate(active, 1):
         item = runtime.config["apps"][module.id]
-        rows.append((index, "X" if item["selected"] else " ", module.name, installed.get(module.id, {}).get("version", "") if installed.get(module.id) else "", module.description))
+        installed_item = installed.get(module.id)
+        rows.append(
+            (
+                index,
+                "X" if item["selected"] else " ",
+                module.name,
+                installed_item.get("version", "") if installed_item else "",
+                module.description,
+            )
+        )
     runtime.ui.table(["Nº", "", "Aplicación", "Instalada", "Descripción"], rows)
     choice = input("Números/rangos (1,3-5), A=todas, N=ninguna, Enter=mantener: ")
     selection = parse_selection(choice, len(active))
     if selection is None:
         return 0
 
-    def mutate(data: dict[str, Any]) -> dict[str, Any]:
+    def mutate(data: JsonObject) -> JsonObject:
+        apps = data["apps"]
+        assert isinstance(apps, dict)
         for index, module in enumerate(active, 1):
-            data["apps"][module.id]["selected"] = index in selection
-        closure = runtime.catalog.closure(app_id for app_id, item in data["apps"].items() if item.get("selected"))
+            app_config = apps[module.id]
+            assert isinstance(app_config, dict)
+            app_config["selected"] = index in selection
+        closure = runtime.catalog.closure(
+            app_id
+            for app_id, item in apps.items()
+            if isinstance(item, dict) and item.get("selected")
+        )
         for app_id in closure:
-            data["apps"][app_id]["selected"] = True
+            app_config = apps[app_id]
+            assert isinstance(app_config, dict)
+            app_config["selected"] = True
         return data
 
     runtime.config_store.update(mutate)
     reload_runtime(runtime)
     runtime.ui.ok("Selección guardada")
     return 0
+
+
+def cmd_apps(runtime: Runtime, args: argparse.Namespace) -> int:
+    action = args.apps_action or "select"
+    handlers = {
+        "list": _list_apps,
+        "enabled": _list_enabled_apps,
+        "features": _show_app_features,
+        "feature": _set_app_feature,
+        "enable": _set_apps_enabled,
+        "disable": _set_apps_enabled,
+        "select": _select_apps,
+    }
+    try:
+        handler = handlers[action]
+    except KeyError as exc:
+        raise ValidationError(f"Subcomando apps desconocido: {action}") from exc
+    return handler(runtime, args)
 
 
 def cmd_versions(runtime: Runtime, args: argparse.Namespace) -> int:

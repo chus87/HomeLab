@@ -1,13 +1,10 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 from typing import Any
 
-import jsonschema
 
-from ..config import atomic_write_json
 from ..doctor import Doctor
 from ..errors import CancelledError, ValidationError
 from ..integrations import DuckDnsClient
@@ -21,32 +18,56 @@ from ..runtime import Runtime
 from ..self_runtime import RuntimeManager
 from ..services import CredentialExporter
 from ..systemd import SystemdInstaller
+from ..use_cases import (
+    ApplyRequest,
+    ApplyUseCase,
+    OperationsRequest,
+    OperationsUseCase,
+    PlanRequest,
+    PlanUseCase,
+    load_saved_plan,
+)
 from .common import confirm, detect_network, ensure_admin, reload_runtime, selected_ids
 from .configuration import configure_domains
 
 
 def cmd_plan(runtime: Runtime, args: argparse.Namespace) -> int:
-    planner = Planner(runtime.catalog, runtime.config, runtime.state, runtime.version_lock, runtime.storage)
-    plan = planner.build()
-    data = planner.as_dict(plan)
-    save_path = getattr(args, "save", None)
-    if save_path:
-        target = Path(save_path).expanduser()
-        atomic_write_json(target, data)
+    planner = Planner(
+        runtime.catalog, runtime.config, runtime.state, runtime.version_lock, runtime.storage
+    )
+    save_value = getattr(args, "save", None)
+    save_to = Path(save_value).expanduser() if save_value else None
+    result = PlanUseCase(planner).execute(PlanRequest(save_to=save_to))
+    data = dict(result.data)
+    if result.saved_to is not None:
         if runtime.context.output_json:
-            data["saved_to"] = str(target)
+            data["saved_to"] = str(result.saved_to)
         else:
-            runtime.ui.ok(f"Plan guardado: {target}")
+            runtime.ui.ok(f"Plan guardado: {result.saved_to}")
     if runtime.context.output_json:
         runtime.ui.json(data)
     else:
         rows = []
-        for item in plan.applications:
-            paths = ", ".join(f"{storage.resource_id}:{storage.backend}" for storage in item.storage) or "—"
-            rows.append((item.app_id, item.action, item.current_version or "—", item.target_version, paths, item.domain.domain if item.domain else "—"))
-        runtime.ui.table(["Aplicación", "Acción", "Actual", "Objetivo", "Almacenamiento", "Dominio"], rows)
-        runtime.ui.print(f"Plan: {plan.plan_id}")
-        for item in plan.applications:
+        for item in result.plan.applications:
+            paths = ", ".join(
+                f"{storage.resource_id}:{storage.backend}" for storage in item.storage
+            ) or "—"
+            rows.append(
+                (
+                    item.app_id,
+                    item.action,
+                    item.current_version or "—",
+                    item.target_version,
+                    paths,
+                    item.domain.domain if item.domain else "—",
+                )
+            )
+        runtime.ui.table(
+            ["Aplicación", "Acción", "Actual", "Objetivo", "Almacenamiento", "Dominio"],
+            rows,
+        )
+        runtime.ui.print(f"Plan: {result.plan.plan_id}")
+        for item in result.plan.applications:
             for warning in item.warnings:
                 runtime.ui.warning(f"{item.app_id}: {warning}")
     return 0
@@ -86,37 +107,62 @@ def _operation_coordinator(runtime: Runtime) -> OperationCoordinator:
 
 def _load_saved_plan(path: str) -> ExecutionPlan:
     target = Path(path).expanduser()
-    try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValidationError(f"No se puede leer el plan {target}: {exc}") from exc
-    if not isinstance(raw, dict):
-        raise ValidationError("El plan guardado debe contener un objeto JSON")
     schema_path = Path(__file__).resolve().parents[3] / "schemas" / "plan.schema.json"
-    try:
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        jsonschema.Draft202012Validator(schema).validate(raw)
-    except jsonschema.ValidationError as exc:
-        raise ValidationError(f"Plan guardado inválido: {exc.message}") from exc
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValidationError(f"No se puede validar el plan guardado: {exc}") from exc
-    plan = ExecutionPlan.from_mapping(raw)
-    if not plan.applications or plan.preconditions is None:
-        raise ValidationError("El plan guardado no contiene aplicaciones o precondiciones")
-    return plan
+    return load_saved_plan(target, schema_path)
+
+
+def _post_apply(runtime: Runtime) -> None:
+    if (
+        any(
+            item.get("domain") and item.get("access") != "none"
+            for item in runtime.config["apps"].values()
+        )
+        and runtime.state.application("nginx-proxy-manager")
+    ):
+        DomainManager(
+            runtime.context,
+            runtime.config_store,
+            runtime.config,
+            runtime.catalog,
+            runtime.state,
+            runtime.docker,
+            runtime.secrets,
+            runtime.hooks,
+            runtime.backup,
+            runtime.logger,
+        ).apply()
+    CredentialExporter(
+        runtime.context.paths.credentials_file,
+        runtime.context.paths.user,
+        runtime.config,
+        runtime.catalog,
+        runtime.state,
+        runtime.secrets,
+    ).write()
+
+
+def _apply_use_case(runtime: Runtime) -> ApplyUseCase:
+    return ApplyUseCase(
+        coordinator=_operation_coordinator(runtime),
+        executor_factory=lambda: build_executor(runtime),
+        maintenance=runtime.maintenance,
+        reload_runtime=lambda: reload_runtime(runtime),
+        post_apply=lambda: _post_apply(runtime),
+    )
 
 
 def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
     resume = getattr(args, "resume", None)
     if resume:
-        if not runtime.context.assume_yes and not confirm(runtime.context, "¿Reanudar la operación?", False):
+        if not runtime.context.assume_yes and not confirm(
+            runtime.context, "¿Reanudar la operación?", False
+        ):
             raise CancelledError()
-        with runtime.maintenance(86400):
-            operation_id = _operation_coordinator(runtime).resume(resume)
-        if operation_id is None:
+        result = _apply_use_case(runtime).execute(ApplyRequest(resume_operation_id=resume))
+        if result.operation_id is None:
             runtime.ui.ok("La operación no tiene aplicaciones pendientes")
         else:
-            runtime.ui.ok(f"Operación reanudada correctamente: {operation_id}")
+            runtime.ui.ok(f"Operación reanudada correctamente: {result.operation_id}")
         return 0
 
     detect_network(runtime)
@@ -131,19 +177,14 @@ def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
         runtime.config_store.update(mutate)
         reload_runtime(runtime)
     saved_plan = getattr(args, "plan", None)
-    planner = Planner(runtime.catalog, runtime.config, runtime.state, runtime.version_lock, runtime.storage)
+    planner = Planner(
+        runtime.catalog, runtime.config, runtime.state, runtime.version_lock, runtime.storage
+    )
     plan = _load_saved_plan(saved_plan) if saved_plan else planner.build()
     if not runtime.context.assume_yes and not confirm(runtime.context, "¿Aplicar el plan?", False):
         raise CancelledError()
-    with runtime.maintenance(86400):
-        executor = build_executor(runtime)
-        operation_id = executor.execute(plan)
-        reload_runtime(runtime)
-        if any(item.get("domain") and item.get("access") != "none" for item in runtime.config["apps"].values()) and runtime.state.application("nginx-proxy-manager"):
-            manager = DomainManager(runtime.context, runtime.config_store, runtime.config, runtime.catalog, runtime.state, runtime.docker, runtime.secrets, runtime.hooks, runtime.backup, runtime.logger)
-            manager.apply()
-        CredentialExporter(runtime.context.paths.credentials_file, runtime.context.paths.user, runtime.config, runtime.catalog, runtime.state, runtime.secrets).write()
-    runtime.ui.ok(f"Plan aplicado correctamente: {operation_id}")
+    result = _apply_use_case(runtime).execute(ApplyRequest(plan=plan))
+    runtime.ui.ok(f"Plan aplicado correctamente: {result.operation_id}")
     return 0
 
 
@@ -231,7 +272,18 @@ def cmd_domains(runtime: Runtime, args: argparse.Namespace) -> int:
         configure_domains(runtime)
     if runtime.state.application("nginx-proxy-manager"):
         with runtime.maintenance(3600):
-            DomainManager(runtime.context, runtime.config_store, runtime.config, runtime.catalog, runtime.state, runtime.docker, runtime.secrets, runtime.hooks, runtime.backup, runtime.logger).apply()
+            DomainManager(
+                runtime.context,
+                runtime.config_store,
+                runtime.config,
+                runtime.catalog,
+                runtime.state,
+                runtime.docker,
+                runtime.secrets,
+                runtime.hooks,
+                runtime.backup,
+                runtime.logger,
+            ).apply()
     return 0
 
 
@@ -263,64 +315,108 @@ def cmd_self(runtime: Runtime, args: argparse.Namespace) -> int:
     return 0
 
 
+def _operations_use_case(runtime: Runtime) -> OperationsUseCase:
+    return OperationsUseCase(
+        state=runtime.state,
+        coordinator=_operation_coordinator(runtime),
+        maintenance=runtime.maintenance,
+        reload_runtime=lambda: reload_runtime(runtime),
+    )
+
+
+def _confirm_operations_action(runtime: Runtime, action: str) -> None:
+    if action not in {"resume", "rollback"} or runtime.context.assume_yes:
+        return
+    prompt_text = (
+        "¿Reanudar la operación?"
+        if action == "resume"
+        else "¿Ejecutar el rollback histórico? Se restaurarán versiones y datos anteriores"
+    )
+    if not confirm(runtime.context, prompt_text, False):
+        raise CancelledError()
+
+
+def _present_operations_list(runtime: Runtime, result) -> None:
+    if runtime.context.output_json:
+        runtime.ui.json([record.as_dict() for record in result.records])
+        return
+    runtime.ui.table(
+        ["ID", "Comando", "Estado", "Inicio", "Aplicación", "Paso"],
+        [
+            (
+                record.operation_id,
+                record.command,
+                record.status,
+                record.started_at,
+                record.current_app or "—",
+                record.current_step or "—",
+            )
+            for record in result.records
+        ],
+    )
+
+
+def _present_operation_detail(runtime: Runtime, result) -> None:
+    assert result.record is not None
+    if runtime.context.output_json:
+        runtime.ui.json(
+            {
+                "operation": result.record.as_dict(),
+                "steps": [step.as_dict() for step in result.steps],
+            }
+        )
+        return
+    runtime.ui.table(
+        ["Campo", "Valor"],
+        [
+            (key, value if value is not None else "—")
+            for key, value in result.record.as_dict().items()
+            if key not in {"plan", "preconditions"}
+        ],
+    )
+    runtime.ui.table(
+        ["Aplicación", "Paso", "Estado", "Detalle"],
+        [
+            (step.app_id or "—", step.step, step.status, step.detail or "—")
+            for step in result.steps
+        ],
+    )
+
+
+def _present_operation_resume(runtime: Runtime, result) -> None:
+    runtime.ui.ok(
+        "No quedan aplicaciones pendientes"
+        if result.created_operation_id is None
+        else f"Reanudada como {result.created_operation_id}"
+    )
+
+
+def _present_operation_rollback(runtime: Runtime, result) -> None:
+    runtime.ui.ok(f"Rollback completado: {result.created_operation_id}")
+
+
 def cmd_operations(runtime: Runtime, args: argparse.Namespace) -> int:
     action = args.operations_action or "list"
-    if action == "list":
-        records = runtime.state.operations(
-            limit=getattr(args, "limit", 20),
-            command=getattr(args, "operation_command", None),
-        )
-        if runtime.context.output_json:
-            runtime.ui.json([record.as_dict() for record in records])
-        else:
-            runtime.ui.table(
-                ["ID", "Comando", "Estado", "Inicio", "Aplicación", "Paso"],
-                [
-                    (
-                        record.operation_id, record.command, record.status, record.started_at,
-                        record.current_app or "—", record.current_step or "—",
-                    )
-                    for record in records
-                ],
-            )
-        return 0
-    if action == "show":
-        record = runtime.state.operation(args.operation_id)
-        if record is None:
-            raise ValidationError(f"Operación desconocida: {args.operation_id}")
-        steps = runtime.state.operation_steps(record.operation_id)
-        if runtime.context.output_json:
-            runtime.ui.json({"operation": record.as_dict(), "steps": [step.as_dict() for step in steps]})
-        else:
-            runtime.ui.table(
-                ["Campo", "Valor"],
-                [(key, value if value is not None else "—") for key, value in record.as_dict().items() if key not in {"plan", "preconditions"}],
-            )
-            runtime.ui.table(
-                ["Aplicación", "Paso", "Estado", "Detalle"],
-                [(step.app_id or "—", step.step, step.status, step.detail or "—") for step in steps],
-            )
-        return 0
-    if action == "resume":
-        if not runtime.context.assume_yes and not confirm(runtime.context, "¿Reanudar la operación?", False):
-            raise CancelledError()
-        with runtime.maintenance(86400):
-            new_id = _operation_coordinator(runtime).resume(args.operation_id)
-        runtime.ui.ok("No quedan aplicaciones pendientes" if new_id is None else f"Reanudada como {new_id}")
-        return 0
-    if action == "rollback":
-        if not runtime.context.assume_yes and not confirm(
-            runtime.context,
-            "¿Ejecutar el rollback histórico? Se restaurarán versiones y datos anteriores",
-            False,
-        ):
-            raise CancelledError()
-        with runtime.maintenance(86400):
-            rollback_id = _operation_coordinator(runtime).rollback(args.operation_id)
-        reload_runtime(runtime)
-        runtime.ui.ok(f"Rollback completado: {rollback_id}")
-        return 0
-    raise ValidationError(f"Subcomando operations desconocido: {action}")
+    _confirm_operations_action(runtime, action)
+    request = OperationsRequest(
+        action=action,
+        operation_id=getattr(args, "operation_id", "latest"),
+        limit=getattr(args, "limit", 20),
+        command=getattr(args, "operation_command", None),
+    )
+    result = _operations_use_case(runtime).execute(request)
+    presenters = {
+        "list": _present_operations_list,
+        "show": _present_operation_detail,
+        "resume": _present_operation_resume,
+        "rollback": _present_operation_rollback,
+    }
+    try:
+        presenter = presenters[action]
+    except KeyError as exc:
+        raise ValidationError(f"Subcomando operations desconocido: {action}") from exc
+    presenter(runtime, result)
+    return 0
 
 
 def cmd_internal(runtime: Runtime, args: argparse.Namespace) -> int:

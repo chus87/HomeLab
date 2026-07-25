@@ -41,3 +41,34 @@ exclude = ["compat/"]
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
 addopts = "-ra"
+
+[tool.coverage.run]
+branch = true
+source = ["homelab"]
+parallel = false
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+precision = 1
+fail_under = 70
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]
+
+[tool.coverage.json]
+output = "coverage.json"
+
+[tool.coverage.xml]
+output = "coverage.xml"
+
+[tool.mutmut]
+paths_to_mutate = [
+  "src/homelab/config_migrations.py",
+  "src/homelab/config_validation.py",
+  "src/homelab/db/unit_of_work.py",
+  "src/homelab/planning/",
+]
+tests_dir = ["tests/python/"]
+runner = "PYTHONPATH=src:. python -m pytest -q -p no:cacheprovider"

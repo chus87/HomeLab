@@ -118,14 +118,11 @@ class OperationCoordinator:
             )
         return plan, targets
 
-    def rollback(self, operation_id: str) -> str:
-        record = self._record(operation_id)
-        if record.status not in {"succeeded", "partially_succeeded"}:
-            raise ConflictError(f"La operación {record.operation_id} no admite rollback desde {record.status}")
-        _plan, targets = self._rollback_targets(record)
-        if not targets:
-            raise ConflictError("La operación no contiene cambios reversibles completados")
-
+    def _prepare_rollback_backups(
+        self,
+        record: OperationRecord,
+        targets: list[ApplicationPlan],
+    ) -> dict[str, dict[str, Any]]:
         prepared: dict[str, dict[str, Any]] = {}
         for item in targets:
             if item.action not in {"upgrade", "downgrade"}:
@@ -141,7 +138,106 @@ class OperationCoordinator:
             if not item.current_version:
                 raise ConflictError(f"{item.app_id}: el plan no conserva la versión anterior")
             prepared[item.app_id] = backup
+        return prepared
 
+    def _set_desired_version(self, app_id: str, version: str) -> None:
+        def mutate(data: dict[str, Any]) -> dict[str, Any]:
+            data["apps"][app_id]["version"] = version
+            return data
+
+        self.config_store.update(mutate)
+        self.reload_runtime()
+
+    def _rollback_version(
+        self,
+        rollback_id: str,
+        item: ApplicationPlan,
+        backup: dict[str, Any],
+    ) -> None:
+        if item.current_version is None:
+            raise RollbackError(f"{item.app_id}: el plan no conserva la versión anterior")
+
+        previous_desired_version = str(
+            self.config_provider().get("apps", {}).get(item.app_id, {}).get("version", "")
+        )
+        self._set_desired_version(item.app_id, item.current_version)
+        installed = self.state.application(item.app_id)
+        if not installed:
+            raise RollbackError(f"{item.app_id}: ya no aparece como instalada")
+
+        installed_version = str(installed["version"])
+        direction = (
+            "upgrade"
+            if compare_versions(item.current_version, installed_version) > 0
+            else "downgrade"
+        )
+        rollback_item = replace(
+            item,
+            action=direction,
+            current_version=installed_version,
+            target_version=item.current_version,
+            warnings=("Rollback histórico solicitado",),
+        )
+        try:
+            rollback_executor = self.executor_factory()
+            rollback_executor.ensure_runtime()
+            rollback_executor.apply_one(rollback_id, rollback_item)
+            self.reload_runtime()
+            self.restore_provider().restore(item.app_id, str(backup["path"]))
+        except BaseException as primary_error:
+            if not previous_desired_version:
+                raise
+            try:
+                self._set_desired_version(item.app_id, previous_desired_version)
+            except BaseException as rollback_error:
+                raise RollbackError(
+                    f"{item.app_id}: fallaron el rollback y la restauración de la configuración",
+                    primary_error=primary_error,
+                    rollback_error=rollback_error,
+                ) from primary_error
+            raise
+
+    def _rollback_item(
+        self,
+        rollback_id: str,
+        item: ApplicationPlan,
+        prepared: dict[str, dict[str, Any]],
+        executor: ApplicationExecutor,
+    ) -> None:
+        if item.action == "stop":
+            executor.start(item.app_id)
+            return
+        if item.action == "start":
+            executor.stop(item.app_id)
+            return
+        if item.action in {"upgrade", "downgrade"}:
+            self._rollback_version(rollback_id, item, prepared[item.app_id])
+
+    def _record_failed_rollback(
+        self,
+        rollback_id: str,
+        completed: int,
+        error: BaseException,
+    ) -> None:
+        self.state.finish_operation(
+            rollback_id,
+            "partially_succeeded" if completed else "failed",
+            error_type=type(error).__name__,
+            error_message=str(error),
+            rollback_status="failed",
+        )
+
+    def rollback(self, operation_id: str) -> str:
+        record = self._record(operation_id)
+        if record.status not in {"succeeded", "partially_succeeded"}:
+            raise ConflictError(
+                f"La operación {record.operation_id} no admite rollback desde {record.status}"
+            )
+        _plan, targets = self._rollback_targets(record)
+        if not targets:
+            raise ConflictError("La operación no contiene cambios reversibles completados")
+
+        prepared = self._prepare_rollback_backups(record, targets)
         executor = self.executor_factory()
         executor.ensure_runtime()
         rollback_id = self.state.begin_operation(
@@ -153,72 +249,13 @@ class OperationCoordinator:
         try:
             for item in targets:
                 self.state.step(rollback_id, item.app_id, "rollback-operation", "running")
-                if item.action == "stop":
-                    executor.start(item.app_id)
-                elif item.action == "start":
-                    executor.stop(item.app_id)
-                elif item.action in {"upgrade", "downgrade"}:
-                    assert item.current_version is not None
-
-                    def mutate(data: dict[str, Any], app_id: str = item.app_id, version: str = item.current_version) -> dict[str, Any]:
-                        data["apps"][app_id]["version"] = version
-                        return data
-
-                    previous_desired_version = str(
-                        self.config_provider().get("apps", {}).get(item.app_id, {}).get("version", "")
-                    )
-                    self.config_store.update(mutate)
-                    self.reload_runtime()
-                    installed = self.state.application(item.app_id)
-                    if not installed:
-                        raise RollbackError(f"{item.app_id}: ya no aparece como instalada")
-                    direction = (
-                        "upgrade"
-                        if compare_versions(item.current_version, str(installed["version"])) > 0
-                        else "downgrade"
-                    )
-                    rollback_item = replace(
-                        item,
-                        action=direction,
-                        current_version=str(installed["version"]),
-                        target_version=item.current_version,
-                        warnings=("Rollback histórico solicitado",),
-                    )
-                    try:
-                        # ``reload_runtime`` rebuilt every config-dependent service.
-                        # Use a new executor so the historical rollback does not deploy
-                        # with the stale configuration held by the initial runtime probe.
-                        rollback_executor = self.executor_factory()
-                        rollback_executor.ensure_runtime()
-                        rollback_executor.apply_one(rollback_id, rollback_item)
-                        self.reload_runtime()
-                        self.restore_provider().restore(
-                            item.app_id, str(prepared[item.app_id]["path"])
-                        )
-                    except BaseException:
-                        if previous_desired_version:
-                            def restore_desired_version(
-                                data: dict[str, Any],
-                                app_id: str = item.app_id,
-                                version: str = previous_desired_version,
-                            ) -> dict[str, Any]:
-                                data["apps"][app_id]["version"] = version
-                                return data
-
-                            self.config_store.update(restore_desired_version)
-                            self.reload_runtime()
-                        raise
+                self._rollback_item(rollback_id, item, prepared, executor)
                 self.state.step(rollback_id, item.app_id, "rollback-operation", "succeeded")
                 completed += 1
-            self.state.finish_operation(rollback_id, "succeeded")
-            self.state.mark_operation_rolled_back(record.operation_id, rollback_id)
-            return rollback_id
-        except BaseException as exc:
-            self.state.finish_operation(
-                rollback_id,
-                "partially_succeeded" if completed else "failed",
-                error_type=type(exc).__name__,
-                error_message=str(exc),
-                rollback_status="failed",
-            )
+        except BaseException as error:
+            self._record_failed_rollback(rollback_id, completed, error)
             raise
+
+        self.state.finish_operation(rollback_id, "succeeded")
+        self.state.mark_operation_rolled_back(record.operation_id, rollback_id)
+        return rollback_id

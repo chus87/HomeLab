@@ -1,0 +1,14 @@
+{
+  "schema_version": 4,
+  "user": "chus",
+  "timezone": "Europe/Madrid",
+  "local_root": "/srv/dockers",
+  "admin": {"user": "admin", "email": "admin@example.test"},
+  "storage": {"mode": "auto", "active_backend": "unknown", "pinned": false, "nas_mount": "/mnt/nas", "nas_root": "/mnt/nas/apps", "backup_root": "/mnt/nas/backups"},
+  "backup": {"backend": "filesystem", "restic_repository": "", "restic_password_file": "", "verify_after_backup": true},
+  "network": {"server_ip": "192.168.1.10", "proxy_name": "proxy", "proxy_subnet": "172.30.0.0/24", "lan_subnet": "192.168.1.0/24"},
+  "duckdns": {"base_domain": "", "enabled": false},
+  "schedules": {"backup_days": ["Tue", "Fri"], "backup_time": "03:00", "system_update_day": "Sun", "system_update_time": "04:00", "retention": 3},
+  "apps": {"demo": {"selected": true, "version": "", "domain": "", "access": "none", "uses_nas": false, "storage_paths": {}, "features": []}},
+  "migration": {"imported_from": 1}
+}

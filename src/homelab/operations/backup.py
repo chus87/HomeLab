@@ -8,6 +8,7 @@ import shutil
 import stat
 import tempfile
 import uuid
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,8 @@ from ..context import AppContext
 from ..db import StateStore
 from ..errors import BackupError, MissingDependencyError
 from ..locks import file_lock
+from ..models import ApplicationModule
+from ..types import JsonObject
 from ..paths import managed_child
 from ..runner import CommandRunner
 from ..services import DockerService
@@ -28,6 +31,22 @@ from .hooks import HookExecutor
 _CHECKSUM_RE = re.compile(r"^[0-9a-f]{64}$")
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _BACKUP_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-[0-9a-f]{8}$")
+
+
+@dataclass(slots=True)
+class _BackupTransaction:
+    app_id: str
+    module: ApplicationModule
+    installed: JsonObject
+    storage_paths: dict[str, str]
+    backend: str
+    backup_id: str
+    root: Path
+    temp: Path
+    payload: Path
+    external_file: Path
+    external: list[tuple[str, Path]] = field(default_factory=list)
+    manifest: JsonObject = field(default_factory=dict)
 
 
 def _sha256(path: Path) -> str:
@@ -350,10 +369,6 @@ class BackupManager:
         self.logger = logger
         self.restic = ResticBackend(config, runner, state, storage)
 
-    def refresh_config(self, config: dict[str, Any]) -> None:
-        self.config = config
-        self.restic = ResticBackend(config, self.runner, self.state, self.storage)
-
     def backup_root(self) -> Path:
         root = str(self.config["storage"].get("backup_root", ""))
         if not root:
@@ -405,15 +420,19 @@ class BackupManager:
             result.append((label, path))
         return result
 
-    def create(self, app_id: str, *, reason: str = "manual", retention: bool = True) -> dict[str, Any]:
+    def _new_backup_transaction(self, app_id: str) -> _BackupTransaction:
         module = self.catalog.get(app_id)
         if not module.backup.get("supported"):
             raise BackupError(f"{app_id} no declara soporte de backup")
         installed = self.state.application(app_id)
         if not installed:
             raise BackupError(f"{app_id} no está instalado")
-        app_dir = Path(self.config["local_root"]) / app_id
-        storage_paths = installed.get("storage_paths", {})
+        raw_storage_paths = installed.get("storage_paths", {})
+        storage_paths = (
+            {str(key): str(value) for key, value in raw_storage_paths.items()}
+            if isinstance(raw_storage_paths, dict)
+            else {}
+        )
         backend = str(self.config["backup"]["backend"])
         backup_id = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}-{uuid.uuid4().hex[:8]}"
         root_base = self.backup_root()
@@ -421,117 +440,199 @@ class BackupManager:
         root = root_base / app_id
         if not self.context.dry_run:
             root.mkdir(parents=True, exist_ok=True)
+        temp = Path(tempfile.mkdtemp(prefix=f".{backup_id}.partial-", dir=root))
+        payload = temp / "payload"
+        payload.mkdir()
+        external_file = temp / "external-paths.tsv"
+        external_file.touch(mode=0o600)
+        return _BackupTransaction(
+            app_id=app_id,
+            module=module,
+            installed=installed,
+            storage_paths=storage_paths,
+            backend=backend,
+            backup_id=backup_id,
+            root=root,
+            temp=temp,
+            payload=payload,
+            external_file=external_file,
+        )
+
+    def _copy_backup_project(self, transaction: _BackupTransaction) -> None:
+        project = transaction.payload / "project"
+        project.mkdir()
+        app_dir = Path(self.config["local_root"]) / transaction.app_id
+        for name in (
+            "compose.yaml",
+            "compose.lock.yaml",
+            ".env",
+            "module.json",
+            "versions.json",
+            "nginx-advanced.conf",
+        ):
+            source = app_dir / name
+            if source.is_file() and not source.is_symlink():
+                shutil.copy2(source, project / name)
+        shutil.copy2(transaction.module.module_dir / "app.json", project / "app.json")
+        shutil.copy2(
+            transaction.module.module_dir / "versions.json", project / "catalog-versions.json"
+        )
+
+    def _run_backup_hook(self, transaction: _BackupTransaction) -> None:
+        app_dir = Path(self.config["local_root"]) / transaction.app_id
+        self.hooks.run(
+            transaction.app_id,
+            "backup",
+            version=str(transaction.installed["version"]),
+            app_dir=app_dir,
+            storage_paths=transaction.storage_paths,
+            timeout=86400,
+            backup_tmp=transaction.payload,
+            backup_external_file=transaction.external_file,
+        )
+        transaction.external = self._external_paths(
+            transaction.external_file, transaction.storage_paths
+        )
+
+    def _build_backup_manifest(
+        self, transaction: _BackupTransaction, reason: str
+    ) -> JsonObject:
+        return {
+            "schema_version": 3,
+            "backup_id": transaction.backup_id,
+            "application": transaction.app_id,
+            "application_version": str(transaction.installed["version"]),
+            "installer_version": (self.context.source_root / "VERSION")
+            .read_text(encoding="utf-8")
+            .strip(),
+            "module_checksum": transaction.module.checksum,
+            "created_at": datetime.now().astimezone().isoformat(),
+            "server": str(self.config["network"].get("server_ip", "")),
+            "reason": reason,
+            "consistency": str(transaction.module.backup.get("consistency", "unknown")),
+            "backend": transaction.backend,
+            "external_paths": {
+                label: str(path) for label, path in transaction.external
+            },
+        }
+
+    @staticmethod
+    def _write_and_verify_manifest(transaction: _BackupTransaction) -> None:
+        atomic_write_json(transaction.payload / "manifest.json", transaction.manifest, mode=0o600)
+        write_checksums(transaction.payload)
+        verify_checksums(transaction.payload)
+
+    def _copy_external_payloads(self, transaction: _BackupTransaction) -> None:
+        if not transaction.external:
+            return
+        external_root = transaction.payload / "external"
+        for label, source in transaction.external:
+            destination = external_root / label
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            self.runner.run(
+                ["rsync", "-aH", "--delete", "--safe-links", f"{source}/", f"{destination}/"],
+                timeout=86400,
+            )
+        transaction.manifest["external_paths"] = {
+            label: f"external/{label}" for label, _source in transaction.external
+        }
+        self._write_and_verify_manifest(transaction)
+
+    def _persist_filesystem_backup(
+        self, transaction: _BackupTransaction, *, retention: bool
+    ) -> str:
+        final = transaction.root / transaction.backup_id
+        self._copy_external_payloads(transaction)
+        os.replace(transaction.payload, final)
+        shutil.rmtree(transaction.temp, ignore_errors=True)
+        if bool(self.config["backup"].get("verify_after_backup", True)):
+            verify_checksums(final)
+        if retention:
+            self._filesystem_retention(
+                transaction.root, int(self.config["schedules"]["retention"])
+            )
+        return str(final)
+
+    def _persist_restic_backup(
+        self, transaction: _BackupTransaction, *, retention: bool
+    ) -> str:
+        snapshot = self.restic.backup(
+            transaction.app_id,
+            transaction.payload,
+            [path for _label, path in transaction.external],
+        )
+        transaction.manifest["snapshot_id"] = snapshot
+        descriptor = transaction.root / f"{transaction.backup_id}.restic.json"
+        atomic_write_json(descriptor, transaction.manifest, mode=0o600)
+        if bool(self.config["backup"].get("verify_after_backup", True)):
+            self.restic.verify_snapshot(snapshot)
+        shutil.rmtree(transaction.temp, ignore_errors=True)
+        if retention:
+            self.restic.forget(
+                transaction.app_id, int(self.config["schedules"]["retention"])
+            )
+        return f"restic:{snapshot}"
+
+    def _persist_backup(
+        self, transaction: _BackupTransaction, *, retention: bool
+    ) -> str:
+        if transaction.backend == "filesystem":
+            return self._persist_filesystem_backup(transaction, retention=retention)
+        if transaction.backend == "restic":
+            return self._persist_restic_backup(transaction, retention=retention)
+        raise BackupError(f"Backend de backup desconocido: {transaction.backend}")
+
+    def _record_backup_success(
+        self, transaction: _BackupTransaction, location: str
+    ) -> JsonObject:
+        self.state.record_backup(
+            transaction.backup_id,
+            transaction.app_id,
+            transaction.backend,
+            location,
+            str(transaction.installed["version"]),
+            str(transaction.module.backup.get("consistency", "unknown")),
+            "succeeded",
+            transaction.manifest,
+            verified=True,
+        )
+        return {
+            "backup_id": transaction.backup_id,
+            "path": location,
+            "manifest": transaction.manifest,
+        }
+
+    def _record_backup_failure(
+        self, transaction: _BackupTransaction, error: Exception
+    ) -> None:
+        shutil.rmtree(transaction.temp, ignore_errors=True)
+        self.state.record_backup(
+            transaction.backup_id,
+            transaction.app_id,
+            transaction.backend,
+            str(transaction.temp),
+            str(transaction.installed["version"]),
+            str(transaction.module.backup.get("consistency", "unknown")),
+            "failed",
+            {"error": str(error)},
+            verified=False,
+        )
+
+    def create(
+        self, app_id: str, *, reason: str = "manual", retention: bool = True
+    ) -> JsonObject:
         lock_path = self.context.paths.locks_dir / f"backup-{app_id}.lock"
         with file_lock(lock_path, timeout=30):
-            temp = Path(tempfile.mkdtemp(prefix=f".{backup_id}.partial-", dir=root))
-            payload = temp / "payload"
-            payload.mkdir()
-            external_file = temp / "external-paths.tsv"
-            external_file.touch(mode=0o600)
+            transaction = self._new_backup_transaction(app_id)
             try:
-                project = payload / "project"
-                project.mkdir()
-                for name in (
-                    "compose.yaml",
-                    "compose.lock.yaml",
-                    ".env",
-                    "module.json",
-                    "versions.json",
-                    "nginx-advanced.conf",
-                ):
-                    source = app_dir / name
-                    if source.is_file() and not source.is_symlink():
-                        shutil.copy2(source, project / name)
-                shutil.copy2(module.module_dir / "app.json", project / "app.json")
-                shutil.copy2(module.module_dir / "versions.json", project / "catalog-versions.json")
-                self.hooks.run(
-                    app_id,
-                    "backup",
-                    version=installed["version"],
-                    app_dir=app_dir,
-                    storage_paths=storage_paths,
-                    timeout=86400,
-                    backup_tmp=payload,
-                    backup_external_file=external_file,
-                )
-                external = self._external_paths(external_file, storage_paths)
-                manifest = {
-                    "schema_version": 3,
-                    "backup_id": backup_id,
-                    "application": app_id,
-                    "application_version": installed["version"],
-                    "installer_version": (self.context.source_root / "VERSION").read_text(encoding="utf-8").strip(),
-                    "module_checksum": module.checksum,
-                    "created_at": datetime.now().astimezone().isoformat(),
-                    "server": self.config["network"].get("server_ip", ""),
-                    "reason": reason,
-                    "consistency": module.backup.get("consistency", "unknown"),
-                    "backend": backend,
-                    "external_paths": {label: str(path) for label, path in external},
-                }
-                atomic_write_json(payload / "manifest.json", manifest, mode=0o600)
-                write_checksums(payload)
-                verify_checksums(payload)
-                if backend == "filesystem":
-                    final = root / backup_id
-                    if external:
-                        external_root = payload / "external"
-                        for label, source in external:
-                            destination = external_root / label
-                            destination.parent.mkdir(parents=True, exist_ok=True)
-                            self.runner.run(
-                                ["rsync", "-aH", "--delete", "--safe-links", f"{source}/", f"{destination}/"],
-                                timeout=86400,
-                            )
-                        manifest["external_paths"] = {label: f"external/{label}" for label, _source in external}
-                        atomic_write_json(payload / "manifest.json", manifest, mode=0o600)
-                        write_checksums(payload)
-                        verify_checksums(payload)
-                    os.replace(payload, final)
-                    shutil.rmtree(temp, ignore_errors=True)
-                    if bool(self.config["backup"].get("verify_after_backup", True)):
-                        verify_checksums(final)
-                    location = str(final)
-                    if retention:
-                        self._filesystem_retention(root, int(self.config["schedules"]["retention"]))
-                elif backend == "restic":
-                    snapshot = self.restic.backup(app_id, payload, [path for _label, path in external])
-                    descriptor = root / f"{backup_id}.restic.json"
-                    manifest["snapshot_id"] = snapshot
-                    atomic_write_json(descriptor, manifest, mode=0o600)
-                    if bool(self.config["backup"].get("verify_after_backup", True)):
-                        self.restic.verify_snapshot(snapshot)
-                    shutil.rmtree(temp, ignore_errors=True)
-                    location = f"restic:{snapshot}"
-                    if retention:
-                        self.restic.forget(app_id, int(self.config["schedules"]["retention"]))
-                else:
-                    raise BackupError(f"Backend de backup desconocido: {backend}")
-                self.state.record_backup(
-                    backup_id,
-                    app_id,
-                    backend,
-                    location,
-                    installed["version"],
-                    str(module.backup.get("consistency", "unknown")),
-                    "succeeded",
-                    manifest,
-                    verified=True,
-                )
-                return {"backup_id": backup_id, "path": location, "manifest": manifest}
-            except Exception as exc:
-                shutil.rmtree(temp, ignore_errors=True)
-                self.state.record_backup(
-                    backup_id,
-                    app_id,
-                    backend,
-                    str(temp),
-                    installed["version"],
-                    str(module.backup.get("consistency", "unknown")),
-                    "failed",
-                    {"error": str(exc)},
-                    verified=False,
-                )
+                self._copy_backup_project(transaction)
+                self._run_backup_hook(transaction)
+                transaction.manifest = self._build_backup_manifest(transaction, reason)
+                self._write_and_verify_manifest(transaction)
+                location = self._persist_backup(transaction, retention=retention)
+                return self._record_backup_success(transaction, location)
+            except Exception as error:
+                self._record_backup_failure(transaction, error)
                 raise
 
     @staticmethod

@@ -33,8 +33,7 @@ def cmd_storage(runtime: Runtime, _args: argparse.Namespace) -> int:
         storage = dict(runtime.config["storage"])
         storage["mode"] = mode
         storage["pinned"] = False
-        runtime.storage.config = {**runtime.config, "storage": storage}
-        storage = runtime.storage.configure_automatic()
+        storage = runtime.storage.configure_automatic(storage)
 
     def mutate(data: dict[str, Any]) -> dict[str, Any]:
         data["storage"] = storage

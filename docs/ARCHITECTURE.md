@@ -62,9 +62,15 @@ La actualización de Ubuntu crea un backup antes de `apt-get`, no elimina paquet
 
 `cli.py` es únicamente el punto de entrada y el dispatcher. Los comandos se separan en `commands/catalog.py`, `commands/configuration.py`, `commands/lifecycle.py`, `commands/interactive.py` y `commands/development.py`. La construcción del grafo de dependencias reside en `runtime.py`.
 
-La configuración cargada es una instantánea. `Runtime.reload()` no modifica referencias una a una: construye un nuevo `RuntimeServices` inmutable con almacenamiento, hooks, healthcheck, backup y restore que comparten la misma instantánea.
+La configuración cargada es una instantánea tipada. Las migraciones se ejecutan de forma explícita (`v1 → v2 → v3 → v4`) y conservan una copia previa. `Runtime.reload()` no modifica referencias una a una: reconstruye el grafo completo de servicios para que almacenamiento, hooks, healthcheck, backup y restore compartan exactamente la misma configuración.
 
-Los límites entre planificación, estado, configuración y contenedores disponen de `Protocol` en `ports.py`. Los diccionarios externos se convierten en modelos tipados de configuración, planes y operaciones en `models/`.
+Los límites entre planificación, estado, configuración y contenedores disponen de `Protocol` en `ports.py`. Los diccionarios externos se convierten en modelos tipados e inmutables de configuración, planes, operaciones, backups, NAS, DNS y Proxy Hosts en `models/`. El JSON dinámico queda restringido a los adaptadores de entrada y salida.
+
+La CLI sigue el flujo `argparse → Request → UseCase → Result → Presenter`. Los casos de uso de planificación, aplicación e historial viven en `use_cases/` y no imprimen, preguntan ni dependen de `argparse.Namespace`. Esto permite reutilizarlos desde una futura TUI, API o interfaz web.
+
+La persistencia se divide en `db/connection.py`, `db/unit_of_work.py` y repositorios especializados para aplicaciones, operaciones, backups, dominios, NAS y Restic. `StateStore` se conserva como fachada compatible, pero las nuevas consultas pueden devolver modelos tipados y las escrituras coordinadas utilizan una unidad de trabajo explícita.
+
+Las integraciones HTTP validan la forma del JSON antes de construir DTOs inmutables. GitHub Releases, Docker y Nginx Proxy Manager no introducen respuestas arbitrarias directamente en la lógica de dominio.
 
 Cada plan contiene precondiciones SHA-256 de configuración, lock, catálogo y estado, además de un hash de entrada por aplicación. Un plan guardado se valida contra `schemas/plan.schema.json`; un cambio invalida el plan antes de ejecutar Docker.
 

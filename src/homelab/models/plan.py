@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any, Literal, cast
+from typing import Literal, cast
+
+from ..types import JsonObject, ReadonlyJsonObject
 
 
 PlanAction = Literal["install", "upgrade", "downgrade", "reconfigure", "start", "stop", "unchanged"]
@@ -15,7 +17,7 @@ class StorageChange:
     path: str
     pinned: bool
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> JsonObject:
         return {
             "resource": self.resource_id,
             "backend": self.backend,
@@ -24,7 +26,7 @@ class StorageChange:
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "StorageChange":
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "StorageChange":
         backend = str(value.get("backend", "local"))
         return cls(
             resource_id=str(value.get("resource", value.get("resource_id", ""))),
@@ -43,7 +45,7 @@ class DomainChange:
         return {"name": self.domain, "access": self.access}
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "DomainChange":
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "DomainChange":
         access = str(value.get("access", "none"))
         return cls(
             domain=str(value.get("name", value.get("domain", ""))),
@@ -70,7 +72,7 @@ class PlanPreconditions:
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "PlanPreconditions":
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "PlanPreconditions":
         return cls(
             config_sha256=str(value.get("config_sha256", "")),
             lock_sha256=str(value.get("lock_sha256", "")),
@@ -116,7 +118,7 @@ class ApplicationPlan:
     input_sha256: str = ""
     desired_checksum: str = ""
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> JsonObject:
         return {
             "id": self.app_id,
             "name": self.name,
@@ -132,7 +134,7 @@ class ApplicationPlan:
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "ApplicationPlan":
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "ApplicationPlan":
         action = str(value.get("action", "unchanged"))
         if action not in {"install", "upgrade", "downgrade", "reconfigure", "start", "stop", "unchanged"}:
             action = "unchanged"
@@ -160,7 +162,7 @@ class ExecutionPlan:
     preconditions: PlanPreconditions | None = None
     plan_id: str = ""
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self) -> JsonObject:
         return {
             "schema_version": 1,
             "plan_id": self.plan_id,
@@ -171,7 +173,7 @@ class ExecutionPlan:
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "ExecutionPlan":
+    def from_mapping(cls, value: ReadonlyJsonObject) -> "ExecutionPlan":
         preconditions = value.get("preconditions")
         return cls(
             applications=tuple(
