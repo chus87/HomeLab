@@ -31,18 +31,26 @@ Usa `--dry-run` para ver comandos sin aplicarlos y `--json` para salida procesab
 4. `homelab apps select`
 5. `homelab versions select`
 6. `homelab domains --configure`
-7. `homelab plan`
-8. `homelab apply`
+7. `homelab plan --save ~/homelab-plan.json`
+8. `homelab apply --plan ~/homelab-plan.json`
 9. `homelab timers`
 10. `homelab doctor`
 
-## Estado y reanudación
+## Estado, historial y reanudación
 
-Cada operación se registra en SQLite con PID, arranque del sistema y heartbeat. Solo se marca como abandonada cuando su proceso ya no está activo; una segunda ejecución no invalida una instalación en curso. Las fases idempotentes reutilizan secretos, rutas, imágenes y configuraciones ya válidas.
+Cada operación se registra en SQLite con PID, arranque del sistema, heartbeat, plan y pasos. Solo se marca como abandonada cuando su proceso ya no está activo; una segunda ejecución no invalida una instalación en curso.
+
+```bash
+homelab operations list
+homelab operations show OPERATION_ID
+homelab apply --resume OPERATION_ID
+```
+
+La reanudación omite aplicaciones ya confirmadas y vuelve a comprobar la intención de las pendientes. Si cambió su configuración o el catálogo, exige generar un plan nuevo. Consulta [Planes e historial](OPERATIONS.md) para conocer las restricciones del rollback histórico.
 
 ## Aplicaciones
 
-`apps list` muestra selección, instalación y versión. `apps enable` añade dependencias obligatorias. `apps disable` detiene una aplicación al aplicar el plan, sin borrar datos.
+`apps list` muestra selección, instalación y versión. `apps enable` añade dependencias obligatorias al estado deseado y `apps disable` las deselecciona. Ninguno de los dos comandos arranca o detiene contenedores inmediatamente: revisa `homelab plan` y ejecuta `homelab apply`. Deshabilitar conserva los datos.
 
 ## Versiones
 
@@ -73,13 +81,24 @@ Cada aplicación puede configurarse como:
 - `lan`: solo subred local.
 - `none`: sin Proxy Host.
 
-El reconciliador conserva recursos manuales y solo modifica los registrados como gestionados.
+El reconciliador conserva recursos manuales y solo modifica los registrados como gestionados. Antes de cambiar Pi-hole o Nginx Proxy Manager crea una copia de seguridad y, si una operación falla, intenta restaurar los registros, Proxy Hosts, estado gestionado y documentación anteriores.
+
+## Funciones de seguridad opcionales
+
+El perfil base evita privilegios innecesarios. Consulta y modifica excepciones con:
+
+```bash
+homelab apps features APP
+homelab apps feature APP FEATURE enable|disable
+```
+
+Actualmente `home-assistant/hardware-access` habilita privilegios y D-Bus, y `pihole/dhcp` añade `NET_ADMIN`. Después hay que ejecutar `homelab plan` y `homelab apply`.
 
 ## Tareas automáticas
 
 Valores predeterminados:
 
 - Backup: martes y viernes a las 03:00.
-- Actualización de Ubuntu y reinicio: domingo a las 04:00.
+- Actualización de Ubuntu: domingo a las 04:00, con backup previo y reinicio solo cuando Ubuntu lo requiere.
 - Vigilancia del NAS: periódica.
 - DuckDNS: periódica cuando está activado.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -51,19 +52,72 @@ def extract(archive: Path, root: Path) -> None:
         raise RuntimeError("Formato no soportado")
 
 
-def verify_internal(root: Path) -> None:
+def read_sums(root: Path) -> dict[str, str]:
     sums = root / "SHA256SUMS.txt"
     if not sums.is_file():
         raise RuntimeError("Falta SHA256SUMS.txt")
+    result: dict[str, str] = {}
     for line in sums.read_text(encoding="utf-8").splitlines():
         expected, relative = line.split("  ", 1)
+        if relative in result:
+            raise RuntimeError(f"Checksum duplicado: {relative}")
+        result[relative] = expected
+    return result
+
+
+def verify_internal(root: Path) -> None:
+    sums = read_sums(root)
+    for relative, expected in sums.items():
         path = root / relative
         if not path.is_file() or sha256(path) != expected:
             raise RuntimeError(f"Checksum incorrecto: {relative}")
+    manifest_path = root / "RELEASE-MANIFEST.json"
+    if not manifest_path.is_file():
+        raise RuntimeError("Falta RELEASE-MANIFEST.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_entries = {item["path"]: item for item in manifest.get("files", [])}
+    if set(manifest_entries) != set(sums):
+        raise RuntimeError("RELEASE-MANIFEST.json no coincide con SHA256SUMS.txt")
+    for relative, item in manifest_entries.items():
+        path = root / relative
+        if item.get("sha256") != sums[relative] or item.get("size") != path.stat().st_size:
+            raise RuntimeError(f"Entrada de manifiesto incorrecta: {relative}")
+    actual = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file() and path.name not in {"SHA256SUMS.txt", "RELEASE-MANIFEST.json"}
+    }
+    if actual != set(sums):
+        extra = sorted(actual - set(sums))
+        missing = sorted(set(sums) - actual)
+        raise RuntimeError(f"Contenido no inventariado; extra={extra}, missing={missing}")
+
+
+def verify_sbom(root: Path) -> None:
+    version = (root / "VERSION").read_text(encoding="utf-8").strip()
+    cdx = json.loads((root / "SBOM.cdx.json").read_text(encoding="utf-8"))
+    if cdx.get("bomFormat") != "CycloneDX" or cdx.get("specVersion") != "1.6":
+        raise RuntimeError("SBOM CycloneDX inválido")
+    if cdx.get("metadata", {}).get("component", {}).get("version") != version:
+        raise RuntimeError("SBOM CycloneDX no corresponde a la release")
+    spdx = json.loads((root / "SBOM.spdx.json").read_text(encoding="utf-8"))
+    if spdx.get("spdxVersion") != "SPDX-2.3" or spdx.get("name") != f"homelab-installer-{version}":
+        raise RuntimeError("SBOM SPDX inválido")
+
+
+def verify_external(archive: Path) -> None:
+    checksum = archive.with_name(archive.name + ".sha256")
+    if not checksum.exists():
+        return
+    expected, filename = checksum.read_text(encoding="utf-8").strip().split("  ", 1)
+    if filename != archive.name or expected != sha256(archive):
+        raise RuntimeError("Checksum externo incorrecto")
 
 
 def run_checks(root: Path) -> None:
-    subprocess.run(["python3", str(root / "tools/validate.py")], check=True, cwd=root)
+    subprocess.run([sys.executable, str(root / "tools/verify_dependency_lock.py")], check=True, cwd=root)
+    subprocess.run([sys.executable, str(root / "tools/check_action_pins.py")], check=True, cwd=root)
+    subprocess.run([sys.executable, str(root / "tools/validate.py")], check=True, cwd=root)
     scripts = list(root.rglob("*.sh"))
     for script in scripts:
         subprocess.run(["bash", "-n", str(script)], check=True)
@@ -75,6 +129,7 @@ def main() -> int:
         print("Uso: verify_release.py ARCHIVO", file=sys.stderr)
         return 2
     archive = Path(sys.argv[1]).resolve()
+    verify_external(archive)
     with tempfile.TemporaryDirectory(prefix="homelab-release-") as tmp:
         temp = Path(tmp)
         extract(archive, temp)
@@ -82,6 +137,7 @@ def main() -> int:
         if len(roots) != 1:
             raise RuntimeError("La release debe contener una única carpeta raíz")
         verify_internal(roots[0])
+        verify_sbom(roots[0])
         run_checks(roots[0])
     print(f"Release verificada: {archive}")
     return 0

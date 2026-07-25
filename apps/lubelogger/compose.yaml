@@ -4,6 +4,11 @@ services:
   lubelogger:
     image: ghcr.io/hargata/lubelogger:${LUBELOGGER_VERSION:-v1.7.0}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${LUBELOGGER_MEMORY_LIMIT:-2g}
+    pids_limit: ${LUBELOGGER_PIDS_LIMIT:-512}
     environment:
       TZ: ${TZ:-Europe/Madrid}
       LC_ALL: es_ES.UTF-8
@@ -28,8 +33,6 @@ services:
       - "8080"
     networks:
       - proxy
-    security_opt:
-      - no-new-privileges:true
     logging:
       driver: local
       options:

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "plan_id": "plan-example",
+  "generated_at": "2026-07-25T12:00:00+02:00",
+  "warnings": [],
+  "preconditions": {
+    "config_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lock_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "state_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "applications": [
+    {
+      "id": "omnitools",
+      "name": "OmniTools",
+      "action": "install",
+      "current_version": null,
+      "target_version": "0.6.0",
+      "dependencies": ["nginx-proxy-manager"],
+      "storage": [],
+      "domain": null,
+      "warnings": [],
+      "input_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "desired_checksum": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ]
+}

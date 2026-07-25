@@ -5,14 +5,16 @@ services:
     image: docker.io/iib0011/omni-tools:${OMNITOOLS_VERSION:-0.6.0}
     restart: unless-stopped
     init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${OMNITOOLS_MEMORY_LIMIT:-1g}
+    pids_limit: ${OMNITOOLS_PIDS_LIMIT:-256}
     expose:
       - "80"
     networks:
       proxy:
         aliases:
           - omnitools
-    security_opt:
-      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
       interval: 30s

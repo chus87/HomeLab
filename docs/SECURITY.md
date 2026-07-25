@@ -29,10 +29,37 @@ Los hooks no heredan el entorno completo del usuario. Reciben únicamente `PATH`
 
 ## Docker y red
 
-- Bases de datos sin puertos públicos.
+- Todos los servicios activos usan `init: true`, `no-new-privileges`, límite de memoria y límite de PIDs.
+- Bases de datos y cachés no publican puertos y se conectan únicamente a redes Docker `internal: true` cuando no necesitan salida.
 - Bind mounts con `create_host_path: false`.
+- El panel administrativo de Nginx Proxy Manager escucha en la IP LAN configurada; si aún no existe, utiliza `127.0.0.1`.
+- Home Assistant no es privilegiado por defecto. `hardware-access` añade `privileged: true` y D-Bus únicamente cuando el operador lo habilita.
+- Pi-hole no recibe `NET_ADMIN` en uso DNS normal. La función `dhcp` la añade expresamente.
 - Pi-hole y Nginx Proxy Manager solo modifican recursos registrados como gestionados.
 - Las imágenes desplegadas se fijan por digest.
+
+Las excepciones se gestionan con:
+
+```bash
+homelab apps features home-assistant
+homelab apps feature home-assistant hardware-access enable
+homelab apps feature pihole dhcp enable
+homelab plan
+homelab apply
+```
+
+Desactivar una función también requiere `plan` y `apply`. El checksum operativo incluye estas funciones, por lo que el plan genera una acción `reconfigure`.
+
+## Actualización del sistema
+
+La tarea semanal:
+
+1. adquiere el bloqueo de mantenimiento;
+2. ejecuta un backup completo;
+3. instala actualizaciones;
+4. no ejecuta `autoremove` salvo `HOMELAB_SYSTEM_AUTOREMOVE=1`;
+5. reinicia únicamente si existe `/var/run/reboot-required`;
+6. conserva un marcador hasta que el diagnóstico posterior al arranque termina con código 0 o 2.
 
 ## Recomendaciones externas
 

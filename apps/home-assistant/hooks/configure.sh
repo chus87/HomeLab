@@ -10,6 +10,17 @@ TZ=$(env_quote "$HOMELAB_TIMEZONE")
 CONFIG_LOCATION=$(env_quote "$STORAGE_CONFIG_LOCATION")
 BACKUP_LOCATION=$(env_quote "$STORAGE_BACKUP_LOCATION")
 EOF
+if hook_feature_enabled hardware-access; then
+  cat > "$APP_DIR/compose.features.yaml" <<'EOF_FEATURES'
+services:
+  homeassistant:
+    privileged: true
+    volumes:
+      - /run/dbus:/run/dbus:ro
+EOF_FEATURES
+else
+  rm -f "$APP_DIR/compose.features.yaml"
+fi
 if [[ ! -e "$STORAGE_CONFIG_LOCATION/configuration.yaml" ]]; then
   cat > "$STORAGE_CONFIG_LOCATION/configuration.yaml" <<'EOF'
 default_config:

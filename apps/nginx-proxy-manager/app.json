@@ -18,6 +18,13 @@
     "restore": true,
     "host_network": false
   },
+  "security": {
+    "no_new_privileges": true,
+    "privileged": "never",
+    "capabilities": [],
+    "optional_features": [],
+    "notes": []
+  },
   "storage": [
     {
       "id": "npm-data",
@@ -56,15 +63,18 @@
   "host_ports": [
     {
       "protocol": "tcp",
-      "port": 80
+      "port": 80,
+      "scope": "public"
     },
     {
       "protocol": "tcp",
-      "port": 81
+      "port": 81,
+      "scope": "lan"
     },
     {
       "protocol": "tcp",
-      "port": 443
+      "port": 443,
+      "scope": "public"
     }
   ],
   "proxy": {

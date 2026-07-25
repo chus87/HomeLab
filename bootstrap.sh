@@ -24,7 +24,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   python3 -m venv "$VENV"
 fi
 
-"$VENV/bin/python" -m pip install --disable-pip-version-check --no-deps -r "$ROOT/requirements.lock"
+"$VENV/bin/python" -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: --no-deps -r "$ROOT/requirements.lock"
 
 export HOMELAB_ROOT="$ROOT"
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"

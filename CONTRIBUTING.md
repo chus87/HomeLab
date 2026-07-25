@@ -36,9 +36,18 @@ make validate
 ```bash
 make syntax
 make test-unit
+make test-coverage
+make test-resilience
 make test-modules
 make validate
+make supply-chain
 make package
 ```
 
+La cobertura mínima global es del 60 %. Consulta `docs/TESTING.md` para la matriz de fallos y los niveles de validación.
+
 Antes de activar un módulo, pruébalo realmente en local y, cuando proceda, NFS/SMB, actualización, backup, restauración y pérdida temporal del NAS.
+
+## Dependencias y workflows
+
+No edites una versión Python sin actualizar los hashes de todos los wheels soportados. No uses acciones GitHub por etiqueta o rama: fija el SHA completo y deja la versión en un comentario. Todo cambio de imágenes o dependencias debe regenerar los SBOM.

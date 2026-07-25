@@ -4,6 +4,11 @@ services:
     image: example.invalid/__APP_ID__:${__APP_ENV___VERSION:?Define __APP_ENV___VERSION}
     network_mode: host
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${__APP_ENV___MEMORY_LIMIT:-2g}
+    pids_limit: ${__APP_ENV___PIDS_LIMIT:-512}
     volumes:
       - type: bind
         source: ${DATA_LOCATION:?Define DATA_LOCATION}

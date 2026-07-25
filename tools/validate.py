@@ -18,9 +18,11 @@ VERSIONS_SCHEMA = json.loads((ROOT / "schemas/versions.schema.json").read_text(e
 CONFIG_SCHEMA = json.loads((ROOT / "schemas/config.schema.json").read_text(encoding="utf-8"))
 STATE_SCHEMA = json.loads((ROOT / "schemas/state.schema.json").read_text(encoding="utf-8"))
 LOCK_SCHEMA = json.loads((ROOT / "schemas/lock.schema.json").read_text(encoding="utf-8"))
+PLAN_SCHEMA = json.loads((ROOT / "schemas/plan.schema.json").read_text(encoding="utf-8"))
 
 VAR_RE = re.compile(r"(?<!\$)\$\{([A-Z][A-Z0-9_]*)(?::[?+-][^}]*)?\}")
 APP_ID_RE = re.compile(r"^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$")
+RESOURCE_VAR_RE = re.compile(r"^[A-Z][A-Z0-9_]*_(?:MEMORY|PIDS)_LIMIT$")
 
 
 class Validation:
@@ -169,9 +171,13 @@ def validate_module(module_dir: Path, all_ids: set[str], validation: Validation)
     for storage_env in storage_envs:
         required_vars.discard(storage_env)
         required_vars.discard(f"STORAGE_{storage_env}")
-    missing_vars = sorted(var for var in required_vars if f"{var}=" not in configure_text and var not in {
-        "TZ", "PROXY_NETWORK", "PROXY_NETWORK_NAME", "APP_VERSION"
-    })
+    missing_vars = sorted(
+        var
+        for var in required_vars
+        if f"{var}=" not in configure_text
+        and var not in {"TZ", "PROXY_NETWORK", "PROXY_NETWORK_NAME", "APP_VERSION"}
+        and not RESOURCE_VAR_RE.fullmatch(var)
+    )
     if missing_vars and manifest.get("status") == "active":
         validation.error(f"{app_id}: configure.sh no genera variables requeridas: {missing_vars}")
 
@@ -187,10 +193,31 @@ def validate_module(module_dir: Path, all_ids: set[str], validation: Validation)
     if not versioned_images and versions.get("provider", {}).get("type") != "static":
         validation.warning(f"{app_id}: proveedor dinámico sin imágenes versionadas")
 
+    security = manifest.get("security", {})
+    declared_caps = set(security.get("capabilities", []))
+    observed_caps: set[str] = set()
+    for feature in security.get("optional_features", []):
+        if f"hook_feature_enabled {feature}" not in configure_text:
+            validation.error(f"{app_id}: la función opcional {feature} no está implementada por configure.sh")
+
     for service_name, service in compose["services"].items():
         if not isinstance(service, dict):
             validation.error(f"{app_id}/{service_name}: servicio inválido")
             continue
+        if manifest.get("status") == "active":
+            if service.get("init") is not True:
+                validation.error(f"{app_id}/{service_name}: debe activar init:true")
+            security_opts = service.get("security_opt", []) or []
+            if security.get("no_new_privileges") and "no-new-privileges:true" not in security_opts:
+                validation.error(f"{app_id}/{service_name}: falta no-new-privileges:true")
+            if "mem_limit" not in service:
+                validation.error(f"{app_id}/{service_name}: falta mem_limit")
+            if "pids_limit" not in service:
+                validation.error(f"{app_id}/{service_name}: falta pids_limit")
+        if service.get("privileged") is True and security.get("privileged") != "required":
+            validation.error(f"{app_id}/{service_name}: privileged:true no está permitido en el Compose base")
+        for capability in service.get("cap_add", []) or []:
+            observed_caps.add(str(capability))
         if app_id != "nginx-proxy-manager" and service.get("ports"):
             validation.error(f"{app_id}/{service_name}: no debe publicar ports directamente")
         for volume in service.get("volumes", []) or []:
@@ -205,6 +232,25 @@ def validate_module(module_dir: Path, all_ids: set[str], validation: Validation)
             validation.error(f"{app_id}/{service_name}: no se admite la etiqueta latest")
         if service.get("restart") not in {"unless-stopped", "no", None}:
             validation.warning(f"{app_id}/{service_name}: política restart no estándar: {service.get('restart')}")
+
+    undeclared_caps = observed_caps - declared_caps
+    if undeclared_caps:
+        validation.error(f"{app_id}: capacidades no declaradas en security.capabilities: {sorted(undeclared_caps)}")
+
+    networks = compose.get("networks", {}) or {}
+    for service_name in ("database", "redis"):
+        service = compose["services"].get(service_name)
+        if not isinstance(service, dict) or service.get("network_mode") == "host":
+            continue
+        attached = service.get("networks", []) or []
+        names = list(attached) if isinstance(attached, (list, dict)) else []
+        for network_name in names:
+            definition = networks.get(network_name, {})
+            if not isinstance(definition, dict) or definition.get("internal") is not True:
+                validation.error(f"{app_id}/{service_name}: la red {network_name} debe ser internal:true")
+
+    if app_id == "nginx-proxy-manager" and "NPM_ADMIN_BIND_IP:-0.0.0.0" in compose_raw:
+        validation.error("nginx-proxy-manager: el panel administrativo no puede escuchar por defecto en 0.0.0.0")
 
     has_host_network = any(
         isinstance(service, dict) and service.get("network_mode") == "host"
@@ -271,6 +317,11 @@ def validate_repository(only_app: str | None = None) -> None:
             data = load_json(example, validation)
             if data:
                 validate_schema(data, CONFIG_SCHEMA, example, validation)
+        plan_example = ROOT / "examples/plan.example.json"
+        if plan_example.exists():
+            data = load_json(plan_example, validation)
+            if data:
+                validate_schema(data, PLAN_SCHEMA, plan_example, validation)
         for schema_path in sorted((ROOT / "schemas").glob("*.json")):
             load_json(schema_path, validation)
     validation.finish()

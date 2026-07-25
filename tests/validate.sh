@@ -6,7 +6,10 @@ SUITE=${1:-all}
 TEST_TIMEOUT=${TEST_TIMEOUT:-300}
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 VALIDATION_TMP=$(mktemp -d -t homelab-validation.XXXXXXXX)
-trap 'rm -rf "$VALIDATION_TMP"' EXIT INT TERM
+cleanup_validation() { rm -rf "$VALIDATION_TMP"; }
+trap cleanup_validation EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 case "$SUITE" in fast|integration|all) ;; *) echo 'Uso: tests/validate.sh [fast|integration|all]' >&2; exit 2 ;; esac
 
@@ -18,9 +21,13 @@ printf '== Python ==\n'
 PYTHONPYCACHEPREFIX="$VALIDATION_TMP/pycache" python3 -m compileall -q "$ROOT/src" "$ROOT/tools" "$ROOT/tests/python"
 python3 "$ROOT/tools/validate.py"
 python3 "$ROOT/tools/check_docs.py"
+python3 "$ROOT/tools/verify_dependency_lock.py"
+python3 "$ROOT/tools/check_action_pins.py"
+python3 "$ROOT/tools/generate_sbom.py"
+python3 "$ROOT/tools/verify_supply_chain.py"
 
 printf '== Pruebas unitarias ==\n'
-timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" python3 -m pytest -q "$ROOT/tests/python"
+timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" python3 -m pytest -q --cov=homelab --cov-report=term --cov-fail-under=60 "$ROOT/tests/python"
 
 if [[ "$SUITE" != fast ]]; then
   printf '== Simulación de módulos ==\n'
@@ -53,8 +60,14 @@ if [[ "$SUITE" == all ]]; then
     id "$user" >/dev/null 2>&1 || user=nobody
     command_prefix=(runuser -u "$user" -- env -u SUDO_USER USER="$user" LOGNAME="$user")
   fi
-  "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json catalog >/dev/null
-  "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json plan >/dev/null
+  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json catalog >/dev/null
+  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json plan --save "$tmp/plan.json" >"$tmp/plan-output.json"
+  python3 - "$tmp/plan.json" "$tmp/plan-output.json" <<'PY'
+import json,sys
+for path in sys.argv[1:]:
+    json.load(open(path, encoding="utf-8"))
+PY
+  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json operations list >/dev/null
 fi
 
 printf '\nValidación %s: correcta.\n' "$SUITE"

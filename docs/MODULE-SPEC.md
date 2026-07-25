@@ -71,6 +71,29 @@ referencias inexistentes ni ciclos.
 Estas capacidades permiten al núcleo mostrar, planificar y validar el módulo
 sin conocer su implementación.
 
+### Seguridad
+
+```json
+"security": {
+  "no_new_privileges": true,
+  "privileged": "never",
+  "capabilities": [],
+  "optional_features": [],
+  "notes": []
+}
+```
+
+`privileged` puede ser `never`, `optional` o `required`. Toda excepción debe quedar documentada. El Compose base debe usar el mínimo privilegio; una función opcional genera `compose.features.yaml` desde `configure.sh`. Los identificadores de funciones se declaran en `optional_features`, se validan contra la configuración y forman parte del checksum operativo del despliegue.
+
+Cada servicio debe declarar, salvo incompatibilidad oficial documentada:
+
+- `init: true`;
+- `security_opt: [no-new-privileges:true]`;
+- `mem_limit` configurable;
+- `pids_limit` configurable.
+
+Bases de datos y cachés no deben publicar puertos y deben usar redes internas cuando no necesitan salida.
+
 ### Almacenamiento
 
 Cada recurso persistente contiene:

@@ -5,8 +5,13 @@ services:
     container_name: homeassistant
     image: ghcr.io/home-assistant/home-assistant:${HOME_ASSISTANT_VERSION:-2026.7.3}
     restart: unless-stopped
-    privileged: true
+    init: true
+    privileged: false
     network_mode: host
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${HOME_ASSISTANT_MEMORY_LIMIT:-4g}
+    pids_limit: ${HOME_ASSISTANT_PIDS_LIMIT:-1024}
     environment:
       TZ: ${TZ:-Europe/Madrid}
     volumes:
@@ -21,7 +26,6 @@ services:
         bind:
           create_host_path: false
       - /etc/localtime:/etc/localtime:ro
-      - /run/dbus:/run/dbus:ro
     healthcheck:
       test:
         - CMD-SHELL

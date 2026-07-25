@@ -30,6 +30,11 @@ class PiHoleClient:
         data = json.loads(match.group(0))
         return [str(item) for item in data]
 
+    def replace_local_records(self, records: list[str]) -> None:
+        payload = json.dumps(records, separators=(",", ":"))
+        self.docker.run(["exec", self.container, "pihole-FTL", "--config", "dns.hosts", payload])
+        self.docker.run(["exec", self.container, "pihole", "reloaddns"], check=False)
+
     def reconcile(self, desired: list[DnsRecord], previously_managed: set[str]) -> None:
         current = self.list_local_records()
         desired_domains = {record.domain.lower() for record in desired}
@@ -42,6 +47,4 @@ class PiHoleClient:
                 continue
             result.append(str(item))
         result.extend(f"{record.address} {record.domain}" for record in desired)
-        payload = json.dumps(result, separators=(",", ":"))
-        self.docker.run(["exec", self.container, "pihole-FTL", "--config", "dns.hosts", payload])
-        self.docker.run(["exec", self.container, "pihole", "reloaddns"], check=False)
+        self.replace_local_records(result)

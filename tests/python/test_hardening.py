@@ -41,11 +41,18 @@ def test_runner_kills_child_process_group(tmp_path: Path) -> None:
     with pytest.raises(CommandError):
         CommandRunner().run(["bash", "-c", script], timeout=0.2, terminate_grace=0.1)
     child_pid = int(pid_file.read_text().strip())
-    for _ in range(20):
+    for _ in range(40):
         try:
             os.kill(child_pid, 0)
         except ProcessLookupError:
             break
+        stat_path = Path(f"/proc/{child_pid}/stat")
+        if stat_path.exists():
+            fields = stat_path.read_text(encoding="utf-8").split()
+            if len(fields) > 2 and fields[2] == "Z":
+                # A zombie has already stopped executing and only awaits collection
+                # by its parent/subreaper; it is not an orphaned live command.
+                break
         time.sleep(0.05)
     else:
         pytest.fail("El proceso hijo quedó vivo tras el timeout")
@@ -71,8 +78,8 @@ def test_database_is_migrated_to_hardening_schema(tmp_path: Path) -> None:
     with StateStore(tmp_path / "state.db") as state:
         version = state.db.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
         columns = {row[1] for row in state.db.execute("PRAGMA table_info(operations)")}
-        assert version == 2
-        assert {"owner_pid", "boot_id", "hostname", "heartbeat_at"} <= columns
+        assert version == 3
+        assert {"owner_pid", "boot_id", "hostname", "heartbeat_at", "plan_json", "preconditions_json", "parent_operation_id", "retry_of"} <= columns
         assert state.db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='backup_repositories'"
         ).fetchone()

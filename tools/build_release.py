@@ -5,6 +5,9 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -16,7 +19,19 @@ PREFIX = f"{NAME}-{VERSION}"
 DIST = ROOT / "dist"
 DIST.mkdir(exist_ok=True)
 EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1767225600"))
-EXCLUDES = {".git", "dist", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".venv", "venv"}
+EXCLUDES = {
+    ".coverage",
+    ".git",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".venv",
+    "__pycache__",
+    "coverage.xml",
+    "dist",
+    "htmlcov",
+    "venv",
+}
 
 
 def source_files() -> list[Path]:
@@ -109,6 +124,7 @@ def write_external_checksum(path: Path) -> None:
     )
 
 
+subprocess.run([sys.executable, str(ROOT / "tools/generate_sbom.py")], check=True, cwd=ROOT)
 refresh_manifests()
 zip_path = DIST / f"{PREFIX}.zip"
 tar_path = DIST / f"{PREFIX}.tar.gz"
@@ -116,5 +132,10 @@ build_zip(zip_path)
 build_tar_gz(tar_path)
 write_external_checksum(zip_path)
 write_external_checksum(tar_path)
+for sbom_name in ("SBOM.cdx.json", "SBOM.spdx.json"):
+    destination = DIST / sbom_name
+    shutil.copy2(ROOT / sbom_name, destination)
+    write_external_checksum(destination)
+subprocess.run([sys.executable, str(ROOT / "tools/generate_provenance.py")], check=True, cwd=ROOT)
 print(zip_path)
 print(tar_path)

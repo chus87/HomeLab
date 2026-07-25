@@ -10,20 +10,35 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+_SECRET_KEY = r"(?:access[_-]?token|refresh[_-]?token|api[_-]?key|token|password|passwd|secret|authorization)"
 _SECRET_PATTERNS = (
-    re.compile(r"(?i)(token|password|secret|authorization)(\s*[=:]\s*)([^\s,;]+)"),
-    re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+\-/]+=*"),
+    # Cabeceras completas: evita dejar el token después del esquema Bearer/Basic.
+    re.compile(r"(?i)(\bAuthorization\s*[:=]\s*)(?:Bearer|Basic)\s+[^\s,;]+"),
+    # JSON, dotenv, cabeceras y pares clave=valor. Conserva el separador y oculta únicamente el valor.
+    re.compile(
+        r"(?i)([\"']?" + _SECRET_KEY + r"[\"']?\s*[:=]\s*[\"']?)([^\"'\s,;&}]+)"
+    ),
+    # Secretos incluidos en query strings.
+    re.compile(rf"(?i)([?&]{_SECRET_KEY}=)([^&#\s]+)"),
+    # Cabeceras Authorization habituales.
+    re.compile(r"(?i)(\bBearer\s+)[A-Za-z0-9._~+\-/]+=*"),
+    re.compile(r"(?i)(\bBasic\s+)[A-Za-z0-9+/]+=*"),
 )
 
 
 def redact(value: str) -> str:
-    result = value
+    """Oculta secretos reconocibles sin modificar el resto del diagnóstico."""
+    result = str(value)
     for pattern in _SECRET_PATTERNS:
-        if pattern.groups >= 3:
-            result = pattern.sub(r"\1\2<redacted>", result)
-        else:
-            result = pattern.sub(r"\1<redacted>", result)
+        result = pattern.sub(r"\1<redacted>", result)
     return result
+
+
+class RedactingFormatter(logging.Formatter):
+    """Formatter de texto que aplica redacción al mensaje y a la excepción final."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(super().format(record))
 
 
 class JsonLineFormatter(logging.Formatter):
@@ -37,7 +52,9 @@ class JsonLineFormatter(logging.Formatter):
         for key in ("operation_id", "app", "step", "error_type"):
             value = getattr(record, key, None)
             if value:
-                data[key] = value
+                data[key] = redact(str(value))
+        if record.exc_info:
+            data["exception"] = redact(self.formatException(record.exc_info))
         return json.dumps(data, ensure_ascii=False, sort_keys=True)
 
 
@@ -71,6 +88,6 @@ def configure_logging(log_dir: Path, *, verbose: bool = False, json_only: bool =
     if not json_only:
         stream = logging.StreamHandler(sys.stderr)
         stream.setLevel(logging.DEBUG if verbose else logging.INFO)
-        stream.setFormatter(logging.Formatter("%(message)s"))
+        stream.setFormatter(RedactingFormatter("%(message)s"))
         logger.addHandler(stream)
     return logger

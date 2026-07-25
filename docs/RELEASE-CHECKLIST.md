@@ -33,6 +33,14 @@
 - [ ] Módulos nuevos documentados.
 - [ ] Notas de release escritas.
 
+## Cadena de suministro
+
+- [ ] `make verify-locks` correcto.
+- [ ] Todas las acciones externas usan SHA completo.
+- [ ] `make sbom` no produce diferencias inesperadas.
+- [ ] `pip-audit`, CodeQL, Trivy y Gitleaks correctos o excepciones documentadas.
+- [ ] La versión del tag coincide con `VERSION`.
+
 ## Paquete
 
 - [ ] `make package` correcto.
@@ -41,10 +49,14 @@
 - [ ] SHA-256 comprobados.
 - [ ] `RELEASE-MANIFEST.json` correcto.
 - [ ] Permisos ejecutables conservados.
+- [ ] SBOM CycloneDX y SPDX publicados con checksum.
+- [ ] Procedencia in-toto generada y verificada.
+- [ ] Construcción repetida con artefactos byte a byte idénticos.
 
 ## Publicación
 
 - [ ] Tag `vX.Y.Z`.
-- [ ] Archivos ZIP/TAR.GZ y sumas adjuntos.
+- [ ] Archivos ZIP/TAR.GZ, SBOM, procedencia y sumas adjuntos.
+- [ ] Attestations de GitHub disponibles para ZIP y TAR.GZ.
 - [ ] Cambios incompatibles destacados.
 - [ ] Migraciones explicadas.

@@ -14,6 +14,19 @@ from ..errors import DockerError, MissingDependencyError
 from ..runner import CommandRunner
 
 
+def _normalized_repository(reference: str) -> str:
+    value = reference.strip().split("@", 1)[0]
+    slash = value.rfind("/")
+    colon = value.rfind(":")
+    if colon > slash:
+        value = value[:colon]
+    if value.startswith("docker.io/"):
+        value = value[len("docker.io/") :]
+    if "/" not in value:
+        value = f"library/{value}"
+    return value.lower()
+
+
 class DockerService:
     def __init__(self, runner: CommandRunner, logger=None) -> None:
         self.runner = runner
@@ -34,9 +47,11 @@ class DockerService:
         except MissingDependencyError:
             return False
 
-    def compose_files(self, app_dir: Path) -> list[str]:
+    def compose_files(self, app_dir: Path, *, locked: bool = True) -> list[str]:
         files = ["-f", "compose.yaml"]
-        if (app_dir / "compose.lock.yaml").is_file():
+        if (app_dir / "compose.features.yaml").is_file():
+            files += ["-f", "compose.features.yaml"]
+        if locked and (app_dir / "compose.lock.yaml").is_file():
             files += ["-f", "compose.lock.yaml"]
         return files
 
@@ -44,7 +59,7 @@ class DockerService:
         return self.run(["compose", *self.compose_files(app_dir), *args], cwd=app_dir, **kwargs)
 
     def compose_unlocked(self, app_dir: Path, args: list[str], **kwargs):
-        return self.run(["compose", "-f", "compose.yaml", *args], cwd=app_dir, **kwargs)
+        return self.run(["compose", *self.compose_files(app_dir, locked=False), *args], cwd=app_dir, **kwargs)
 
     def project_running(self, app_dir: Path) -> bool:
         result = self.compose(app_dir, ["ps", "--status", "running", "-q"], check=False)
@@ -77,7 +92,15 @@ class DockerService:
             digests = json.loads(digests_raw)
         except json.JSONDecodeError:
             digests = []
-        resolved = digests[0] if digests else reference
+        if not isinstance(digests, list):
+            digests = []
+        requested_repository = _normalized_repository(reference)
+        matching = [
+            str(item)
+            for item in digests
+            if isinstance(item, str) and _normalized_repository(item) == requested_repository
+        ]
+        resolved = matching[0] if matching else reference
         return {"reference": reference, "resolved": resolved, "image_id": image_id}
 
     def write_image_lock(self, app_dir: Path) -> list[dict[str, str]]:

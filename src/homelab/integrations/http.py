@@ -10,6 +10,7 @@ except ImportError:  # pragma: no cover
     httpx = None
 
 from ..errors import CommandError
+from ..logging import redact
 
 
 class HttpClient:
@@ -51,7 +52,7 @@ class HttpClient:
                 if attempt < retries:
                     time.sleep(min(2**attempt, 5))
                     continue
-                raise CommandError(f"Error HTTP en {self.base_url}{path}: {exc}", retryable=True) from exc
+                raise CommandError(redact(f"Error HTTP en {self.base_url}{path}: {exc}"), retryable=True) from exc
             if response.status_code in expected:
                 return response
             if response.status_code == 429 or response.status_code >= 500:
@@ -59,8 +60,9 @@ class HttpClient:
                     delay = response.headers.get("Retry-After")
                     time.sleep(float(delay) if delay and delay.isdigit() else min(2**attempt, 5))
                     continue
-            detail = response.text[:1000]
-            raise CommandError(f"HTTP {response.status_code} en {self.base_url}{path}: {detail}")
+            detail = redact(response.text[:1000])
+            location = redact(f"{self.base_url}{path}")
+            raise CommandError(f"HTTP {response.status_code} en {location}: {detail}")
         raise CommandError(f"Error HTTP: {last}")
 
     def get_json(self, path: str, **kwargs) -> Any:
@@ -68,4 +70,4 @@ class HttpClient:
         try:
             return response.json()
         except json.JSONDecodeError as exc:
-            raise CommandError(f"Respuesta JSON inválida de {self.base_url}{path}") from exc
+            raise CommandError(redact(f"Respuesta JSON inválida de {self.base_url}{path}")) from exc

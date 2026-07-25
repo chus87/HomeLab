@@ -34,8 +34,8 @@ Ejecuta `homelab` como usuario normal, sin `sudo`.
 - Menú guiado y CLI no interactiva.
 - Selección de aplicaciones y dependencias automáticas.
 - Versiones recomendadas, últimas versiones y lock por digest.
-- Estado operativo SQLite con WAL, migraciones y leases de operaciones.
-- Plan previo y modo `--dry-run`.
+- Estado operativo SQLite con WAL, migraciones, leases, historial, reanudación y rollback controlado.
+- Plan previo, planes persistentes con precondiciones y modo `--dry-run`.
 - Almacenamiento local cuando no existe NAS.
 - Almacenamiento híbrido manteniendo bases de datos en SSD.
 - Hooks Bash aislados del entorno del usuario y compatibles con los módulos anteriores.
@@ -44,6 +44,7 @@ Ejecuta `homelab` como usuario normal, sin `sudo`.
 - Pi-hole, DuckDNS, certificados y Nginx Proxy Manager.
 - Vigilancia del NAS y arranque ordenado.
 - Runtime versionado en `/opt/homelab-installer/releases/`.
+- Dependencias con hashes, acciones fijadas por SHA, SBOM CycloneDX/SPDX y procedencia verificable.
 - Migración automática desde Homelab Installer 3.1.
 
 ## Comandos principales
@@ -57,8 +58,9 @@ homelab apps enable immich nextcloud
 homelab versions check
 homelab storage
 homelab domains --configure
-homelab plan
-homelab apply
+homelab plan --save ~/homelab-plan.json
+homelab apply --plan ~/homelab-plan.json
+homelab operations list
 homelab backup
 homelab restore APP ORIGEN
 homelab doctor
@@ -85,6 +87,7 @@ NAS/dockers/backups/                    backups, si existe NAS
 - [Manual de usuario](docs/USER-GUIDE.md)
 - [Referencia de comandos](docs/COMMAND-REFERENCE.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
+- [Planes e historial de operaciones](docs/OPERATIONS.md)
 - [Migración desde 3.1](docs/MIGRATION-3.1-TO-4.0.md)
 - [Contrato de módulos](docs/MODULE-SPEC.md)
 - [Añadir una aplicación](docs/ADDING-APPLICATION.md)
@@ -93,6 +96,8 @@ NAS/dockers/backups/                    backups, si existe NAS
 - [Backups y restauración](docs/BACKUP-RESTORE.md)
 - [Seguridad](docs/SECURITY.md)
 - [Desarrollo](docs/DEVELOPMENT.md)
+- [Estrategia de pruebas](docs/TESTING.md)
+- [Cadena de suministro](docs/SUPPLY-CHAIN.md)
 - [Solución de problemas](docs/TROUBLESHOOTING.md)
 - [Plan de endurecimiento 4.1](docs/PLAN-HARDENING-4.1.0.md)
 - [Notas de la versión](docs/RELEASE-NOTES-4.1.0.md)
@@ -101,10 +106,11 @@ NAS/dockers/backups/                    backups, si existe NAS
 
 ```bash
 make validate
+make supply-chain
 make package
 ```
 
-La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, pruebas unitarias y simulaciones local/híbrida de los ocho módulos.
+La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, locks con hashes, acciones fijadas por SHA, SBOM, al menos un 60 % de cobertura, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
 
 ## Limitación
 

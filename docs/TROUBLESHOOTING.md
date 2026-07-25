@@ -11,14 +11,15 @@ Código `2` significa avisos sin errores críticos.
 
 ## Operación interrumpida
 
-Repite:
+Consulta primero la operación:
 
 ```bash
-homelab plan
-homelab apply
+homelab operations list --command apply
+homelab operations show OPERATION_ID
+homelab apply --resume OPERATION_ID
 ```
 
-El estado SQLite conserva fases y marca operaciones abandonadas.
+Si la intención cambió, genera un plan nuevo. SQLite conserva el plan, las fases y los enlaces entre el intento original y su reanudación.
 
 ## NAS no disponible
 

@@ -28,11 +28,25 @@ env_quote(){ local v=$1; v=${v//\\/\\\\}; v=${v//\"/\\\"}; printf '"%s"' "$v"; }
 hook_docker(){ if docker info >/dev/null 2>&1; then docker "$@"; else sudo docker "$@"; fi; }
 hook_compose(){
   local -a files=(-f compose.yaml)
+  [[ -f "$APP_DIR/compose.features.yaml" ]] && files+=(-f compose.features.yaml)
   [[ -f "$APP_DIR/compose.lock.yaml" ]] && files+=(-f compose.lock.yaml)
   (cd "$APP_DIR" && hook_docker compose "${files[@]}" "$@")
 }
 hook_log(){ printf '[%s] %s\n' "$APP_ID" "$*" >&2; }
 hook_require(){ command -v "$1" >/dev/null 2>&1 || { hook_log "Falta el comando $1"; exit 1; }; }
+hook_feature_enabled(){
+  local feature=$1
+  python3 - "$feature" "${HOMELAB_APP_FEATURES_JSON:-[]}" <<'PY_FEATURE'
+import json
+import sys
+feature, raw = sys.argv[1], sys.argv[2]
+try:
+    values = json.loads(raw)
+except json.JSONDecodeError:
+    raise SystemExit(2)
+raise SystemExit(0 if isinstance(values, list) and feature in values else 1)
+PY_FEATURE
+}
 
 hook_container_ip(){
   local service=$1 id

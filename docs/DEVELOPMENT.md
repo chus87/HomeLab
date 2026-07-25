@@ -9,11 +9,14 @@ Python 3.11+, Bash y las dependencias de `requirements-dev.lock`. Docker no es n
 ```bash
 make syntax
 make test-unit
+make test-coverage
+make test-resilience
 make test-modules
 make validate
+make supply-chain
 ```
 
-La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, pruebas Python, CLI limpia y simulación local/híbrida de todos los módulos. ShellCheck, Ruff, Mypy y yamllint se ejecutan cuando están instalados; en CI deben instalarse antes de `make validate`.
+La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, cobertura Python mínima del 60 %, CLI limpia y simulación local/híbrida de todos los módulos. Consulta [Estrategia de pruebas](TESTING.md) para la matriz de fault injection, Compose, systemd, NAS y restauración. ShellCheck, Ruff, Mypy y yamllint se ejecutan cuando están instalados; en CI deben instalarse antes de `make validate`.
 
 ## Arquitectura del código
 
@@ -42,4 +45,4 @@ Reglas: no añadir casos especiales al núcleo, no incluir secretos, mantener fa
 make package
 ```
 
-Genera ZIP/TAR.GZ reproducibles, manifiesto y SHA-256, y verifica ambos paquetes desde su contenido.
+Genera ZIP/TAR.GZ reproducibles, manifiesto, checksums, SBOM CycloneDX/SPDX y procedencia in-toto, y verifica ambos paquetes desde su contenido. Consulta [Cadena de suministro](SUPPLY-CHAIN.md).

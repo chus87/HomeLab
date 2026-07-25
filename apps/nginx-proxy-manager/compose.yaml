@@ -10,10 +10,15 @@ services:
   nginx-proxy-manager:
     image: docker.io/jc21/nginx-proxy-manager:${NPM_VERSION:-2.15.1}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${NPM_MEMORY_LIMIT:-2g}
+    pids_limit: ${NPM_PIDS_LIMIT:-1024}
     ports:
       - "80:80"
       - "443:443"
-      - "${NPM_ADMIN_BIND_IP:-0.0.0.0}:${NPM_ADMIN_PORT:-81}:81"
+      - "${NPM_ADMIN_BIND_IP:-127.0.0.1}:${NPM_ADMIN_PORT:-81}:81"
     environment:
       TZ: ${TZ:-Europe/Madrid}
       DB_POSTGRES_HOST: database
@@ -61,6 +66,11 @@ services:
   database:
     image: docker.io/library/postgres:${POSTGRES_VERSION:-17.10-alpine}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${NPM_DATABASE_MEMORY_LIMIT:-2g}
+    pids_limit: ${NPM_DATABASE_PIDS_LIMIT:-512}
     environment:
       TZ: ${TZ:-Europe/Madrid}
       POSTGRES_USER: ${DB_USERNAME:?Define DB_USERNAME}
@@ -94,6 +104,7 @@ networks:
     name: ${PROXY_NETWORK_NAME:-proxy}
   npm-internal:
     driver: bridge
+    internal: true
     ipam:
       config:
         - subnet: ${NPM_INTERNAL_SUBNET:-172.31.0.0/24}

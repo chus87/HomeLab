@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
+import json
 from pathlib import Path
 from typing import Any, Literal
 
@@ -28,6 +30,17 @@ class ProxyDefinition:
     default_access: Literal["public", "lan", "none"] = "none"
 
 
+def deployment_checksum(module_checksum: str, app_config: dict[str, Any]) -> str:
+    """Combina el módulo con opciones que modifican el Compose desplegado."""
+    features = sorted({str(item) for item in app_config.get("features", [])})
+    payload = json.dumps(
+        {"module_checksum": module_checksum, "features": features},
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 @dataclass(frozen=True, slots=True)
 class ApplicationModule:
     id: str
@@ -40,6 +53,7 @@ class ApplicationModule:
     required_dependencies: tuple[str, ...]
     optional_dependencies: tuple[str, ...]
     capabilities: dict[str, bool]
+    security: dict[str, Any]
     storage: tuple[StorageResource, ...]
     host_ports: tuple[dict[str, Any], ...]
     proxy: ProxyDefinition
@@ -55,7 +69,6 @@ class ApplicationModule:
     compose_file: Path
     checksum: str
     raw: dict[str, Any] = field(repr=False)
-
 
 @dataclass(frozen=True, slots=True)
 class ImageDefinition:

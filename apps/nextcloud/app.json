@@ -20,6 +20,13 @@
     "restore": true,
     "host_network": false
   },
+  "security": {
+    "no_new_privileges": true,
+    "privileged": "never",
+    "capabilities": [],
+    "optional_features": [],
+    "notes": []
+  },
   "storage": [
     {
       "id": "html",

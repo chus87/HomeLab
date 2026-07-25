@@ -7,9 +7,10 @@ from pathlib import Path
 from ...errors import ConfigurationError
 from .m0001_initial import apply as apply_0001
 from .m0002_hardening import apply as apply_0002
+from .m0003_operation_history import apply as apply_0003
 
-SCHEMA_VERSION = 2
-MIGRATIONS = ((1, apply_0001), (2, apply_0002))
+SCHEMA_VERSION = 3
+MIGRATIONS = ((1, apply_0001), (2, apply_0002), (3, apply_0003))
 
 
 def _current_version(connection: sqlite3.Connection) -> int:

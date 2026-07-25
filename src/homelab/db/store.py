@@ -8,9 +8,10 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterator, Mapping
 
 from ..errors import ConfigurationError
+from ..models.operation import OperationRecord, OperationStep
 from .schema import apply_migrations
 
 
@@ -250,14 +251,71 @@ class StateStore:
         self.db.execute("UPDATE applications SET enabled=?,updated_at=? WHERE app_id=?", (int(enabled), now(), app_id))
         self.db.commit()
 
-    def begin_operation(self, command: str) -> str:
+    def restore_application(self, app_id: str, snapshot: dict[str, Any] | None) -> None:
+        """Restaura exactamente una fila de aplicación o elimina una instalación no confirmada."""
+        columns = (
+            "app_id",
+            "version",
+            "enabled",
+            "uses_nas",
+            "module_schema",
+            "module_checksum",
+            "storage_json",
+            "image_lock_json",
+            "installed_at",
+            "updated_at",
+            "last_backup",
+            "last_backup_path",
+            "last_backup_id",
+            "last_restore",
+            "last_restore_source",
+            "last_restore_version",
+        )
+        with self.transaction() as db:
+            db.execute("DELETE FROM applications WHERE app_id=?", (app_id,))
+            if snapshot is None:
+                return
+            values = {**snapshot, "app_id": app_id}
+            values["enabled"] = int(bool(values.get("enabled", True)))
+            values["uses_nas"] = int(bool(values.get("uses_nas", False)))
+            values["storage_json"] = json.dumps(values.get("storage_paths", {}), sort_keys=True)
+            values["image_lock_json"] = json.dumps(values.get("image_lock", []), sort_keys=True)
+            placeholders = ",".join("?" for _ in columns)
+            db.execute(
+                f"INSERT INTO applications({','.join(columns)}) VALUES({placeholders})",
+                tuple(values.get(column) for column in columns),
+            )
+
+    def begin_operation(
+        self,
+        command: str,
+        *,
+        plan: Mapping[str, Any] | None = None,
+        parent_operation_id: str | None = None,
+        retry_of: str | None = None,
+    ) -> str:
         operation_id = f"op-{uuid.uuid4().hex}"
         stamp = now()
+        preconditions = plan.get("preconditions") if plan else None
         self.db.execute(
             """INSERT INTO operations(
-                operation_id,command,status,started_at,owner_pid,boot_id,hostname,heartbeat_at
-            ) VALUES(?,?,?,?,?,?,?,?)""",
-            (operation_id, command, "running", stamp, os.getpid(), self.boot_id, self.hostname, stamp),
+                operation_id,command,status,started_at,owner_pid,boot_id,hostname,heartbeat_at,
+                plan_json,preconditions_json,parent_operation_id,retry_of
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                operation_id,
+                command,
+                "running",
+                stamp,
+                os.getpid(),
+                self.boot_id,
+                self.hostname,
+                stamp,
+                json.dumps(plan, sort_keys=True) if plan else None,
+                json.dumps(preconditions, sort_keys=True) if preconditions else None,
+                parent_operation_id,
+                retry_of,
+            ),
         )
         self.db.commit()
         return operation_id
@@ -300,12 +358,71 @@ class StateStore:
         )
         self.db.commit()
 
+    def operation(self, operation_id: str) -> OperationRecord | None:
+        row = self.db.execute("SELECT * FROM operations WHERE operation_id=?", (operation_id,)).fetchone()
+        return OperationRecord.from_mapping(dict(row)) if row else None
+
+    def operations(self, *, limit: int = 20, command: str | None = None) -> list[OperationRecord]:
+        bounded = max(1, min(int(limit), 500))
+        if command:
+            rows = self.db.execute(
+                "SELECT * FROM operations WHERE command=? ORDER BY started_at DESC LIMIT ?",
+                (command, bounded),
+            ).fetchall()
+        else:
+            rows = self.db.execute(
+                "SELECT * FROM operations ORDER BY started_at DESC LIMIT ?", (bounded,)
+            ).fetchall()
+        return [OperationRecord.from_mapping(dict(row)) for row in rows]
+
+    def operation_steps(self, operation_id: str) -> list[OperationStep]:
+        rows = self.db.execute(
+            "SELECT * FROM operation_steps WHERE operation_id=? ORDER BY started_at, app_id, step",
+            (operation_id,),
+        ).fetchall()
+        return [OperationStep.from_mapping(dict(row)) for row in rows]
+
+    def completed_operation_apps(self, operation_id: str) -> set[str]:
+        rows = self.db.execute(
+            """SELECT DISTINCT app_id FROM operation_steps
+            WHERE operation_id=? AND app_id<>'' AND status IN ('succeeded','skipped')
+              AND step IN ('commit','stop','apply')""",
+            (operation_id,),
+        ).fetchall()
+        return {str(row[0]) for row in rows}
+
+    def operation_step_detail(self, operation_id: str, app_id: str, step: str) -> str | None:
+        row = self.db.execute(
+            "SELECT detail FROM operation_steps WHERE operation_id=? AND app_id=? AND step=?",
+            (operation_id, app_id, step),
+        ).fetchone()
+        return str(row[0]) if row and row[0] else None
+
+    def backup(self, backup_id: str) -> dict[str, Any] | None:
+        row = self.db.execute("SELECT * FROM backups WHERE backup_id=?", (backup_id,)).fetchone()
+        if not row:
+            return None
+        result = dict(row)
+        result["manifest"] = json.loads(result.pop("manifest_json") or "{}")
+        return result
+
     def resumable_operation(self, command: str = "apply") -> dict[str, Any] | None:
         row = self.db.execute(
-            "SELECT * FROM operations WHERE command=? AND status IN ('failed','cancelled') ORDER BY started_at DESC LIMIT 1",
+            "SELECT * FROM operations WHERE command=? AND status IN ('failed','cancelled','partially_succeeded') ORDER BY started_at DESC LIMIT 1",
             (command,),
         ).fetchone()
         return dict(row) if row else None
+
+    def resumable_operation_record(self, command: str = "apply") -> OperationRecord | None:
+        row = self.resumable_operation(command)
+        return OperationRecord.from_mapping(row) if row else None
+
+    def mark_operation_rolled_back(self, operation_id: str, rollback_operation_id: str) -> None:
+        self.db.execute(
+            "UPDATE operations SET status='rolled_back', rollback_status=? WHERE operation_id=?",
+            (f"succeeded:{rollback_operation_id}", operation_id),
+        )
+        self.db.commit()
 
     def record_health(self, app_id: str, strategy: str, status: str, duration_ms: int, attempts: int, detail: str = "") -> None:
         self.db.execute(
@@ -425,6 +542,17 @@ class StateStore:
     def managed_dns(self) -> dict[str, dict[str, Any]]:
         return {row["domain"]: dict(row) for row in self.db.execute("SELECT * FROM managed_dns")}
 
+    def restore_managed_dns(self, snapshot: dict[str, dict[str, Any]]) -> None:
+        with self.transaction() as db:
+            db.execute("DELETE FROM managed_dns")
+            db.executemany(
+                "INSERT INTO managed_dns(domain,app_id,address,updated_at) VALUES(?,?,?,?)",
+                (
+                    (domain, str(item["app_id"]), str(item["address"]), str(item.get("updated_at") or now()))
+                    for domain, item in snapshot.items()
+                ),
+            )
+
     def set_managed_dns(self, domain: str, app_id: str, address: str) -> None:
         self.db.execute(
             "INSERT INTO managed_dns(domain,app_id,address,updated_at) VALUES(?,?,?,?) "
@@ -439,6 +567,23 @@ class StateStore:
 
     def managed_proxy_hosts(self) -> dict[str, dict[str, Any]]:
         return {row["app_id"]: dict(row) for row in self.db.execute("SELECT * FROM managed_proxy_hosts")}
+
+    def restore_managed_proxy_hosts(self, snapshot: dict[str, dict[str, Any]]) -> None:
+        with self.transaction() as db:
+            db.execute("DELETE FROM managed_proxy_hosts")
+            db.executemany(
+                "INSERT INTO managed_proxy_hosts(app_id,domain,remote_id,certificate_id,updated_at) VALUES(?,?,?,?,?)",
+                (
+                    (
+                        app_id,
+                        str(item["domain"]),
+                        item.get("remote_id"),
+                        item.get("certificate_id"),
+                        str(item.get("updated_at") or now()),
+                    )
+                    for app_id, item in snapshot.items()
+                ),
+            )
 
     def set_managed_proxy(self, app_id: str, domain: str, remote_id: int | None, certificate_id: int | None) -> None:
         self.db.execute(

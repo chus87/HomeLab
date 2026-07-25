@@ -15,6 +15,7 @@
     "order",
     "dependencies",
     "capabilities",
+    "security",
     "storage",
     "host_ports",
     "proxy",
@@ -111,6 +112,52 @@
         },
         "host_network": {
           "type": "boolean"
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "no_new_privileges",
+        "privileged",
+        "capabilities",
+        "optional_features",
+        "notes"
+      ],
+      "properties": {
+        "no_new_privileges": {
+          "type": "boolean"
+        },
+        "privileged": {
+          "enum": [
+            "never",
+            "optional",
+            "required"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]+$"
+          }
+        },
+        "optional_features": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/appId"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
         }
       }
     },

@@ -1,24 +1,33 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 import os
 import re
 import tempfile
+from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from ..catalog import Catalog
 from ..config import ConfigStore
 from ..context import AppContext
 from ..db import StateStore
-from ..errors import CommandError, ConflictError, ValidationError
+from ..errors import CommandError, ConflictError, RollbackError, ValidationError
 from ..integrations import DnsRecord, DuckDnsClient, NpmClient, PiHoleClient, ProxyHostRequest
 from ..services import DockerService, SecretStore
 from .backup import BackupManager
 from .hooks import HookExecutor
 
 _DOMAIN_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+@dataclass(frozen=True, slots=True)
+class _ProxyMutation:
+    action: str
+    app_id: str
+    remote_id: int
+    previous: dict[str, Any] | None = None
 
 
 def validate_domain(domain: str) -> str:
@@ -41,6 +50,9 @@ class DomainManager:
         hooks: HookExecutor,
         backup: BackupManager,
         logger=None,
+        *,
+        pihole_factory: Callable[[], PiHoleClient] | None = None,
+        npm_factory: Callable[[], NpmClient] | None = None,
     ) -> None:
         self.context = context
         self.config_store = config_store
@@ -52,41 +64,191 @@ class DomainManager:
         self.hooks = hooks
         self.backup = backup
         self.logger = logger
+        self.pihole_factory = pihole_factory or (lambda: PiHoleClient(self.docker))
+        self.npm_factory = npm_factory or (lambda: NpmClient(logger=self.logger))
 
     def desired_records(self) -> list[DnsRecord]:
         address = str(self.config["network"].get("server_ip", ""))
         if not address:
             raise ValidationError("No se ha configurado la IP del servidor")
         records: list[DnsRecord] = []
+        owners: dict[str, str] = {}
         for app_id, item in self.config.get("apps", {}).items():
             if not item.get("selected") or item.get("access", "none") == "none":
                 continue
             domain = str(item.get("domain", ""))
             if domain and app_id in self.catalog.modules and self.catalog.get(app_id).capabilities.get("dns"):
-                records.append(DnsRecord(address, validate_domain(domain), app_id))
+                normalized = validate_domain(domain)
+                if normalized in owners and owners[normalized] != app_id:
+                    raise ConflictError(
+                        f"El dominio {normalized} está asignado a {owners[normalized]} y {app_id}"
+                    )
+                owners[normalized] = app_id
+                records.append(DnsRecord(address, normalized, app_id))
         return records
+
+    def _docs_snapshot(self) -> dict[Path, bytes | None]:
+        root = Path(self.config["local_root"])
+        paths = [root / "CONFIGURACION-DOMINIOS.md"]
+        paths.extend(root / app_id / "PROXY-HOSTS.md" for app_id in self.catalog.modules)
+        snapshot: dict[Path, bytes | None] = {}
+        for path in paths:
+            if path.is_symlink():
+                raise ConflictError(f"Se rechaza el documento enlazado {path}")
+            snapshot[path] = path.read_bytes() if path.is_file() else None
+        return snapshot
+
+    @staticmethod
+    def _restore_docs(snapshot: dict[Path, bytes | None]) -> None:
+        for path, content in snapshot.items():
+            if path.is_symlink():
+                raise ConflictError(f"Se rechaza restaurar sobre un enlace simbólico: {path}")
+            if content is None:
+                path.unlink(missing_ok=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+
+    def _rollback_proxy_journal(
+        self,
+        npm: NpmClient,
+        journal: list[_ProxyMutation],
+        managed_snapshot: dict[str, dict[str, Any]],
+    ) -> None:
+        restored_state = deepcopy(managed_snapshot)
+        live_ids = {int(item.get("id", 0)) for item in npm.list_proxy_hosts() if item.get("id")}
+        for mutation in reversed(journal):
+            if mutation.action == "create":
+                if mutation.remote_id in live_ids:
+                    npm.delete_proxy_host(mutation.remote_id)
+                    live_ids.discard(mutation.remote_id)
+                continue
+            if mutation.previous is None:
+                raise RollbackError(f"Falta el estado anterior del Proxy Host de {mutation.app_id}")
+            if mutation.action == "update" and mutation.remote_id in live_ids:
+                response = npm.restore_proxy_host(mutation.remote_id, mutation.previous)
+            elif mutation.action in {"update", "delete"}:
+                response = npm.recreate_proxy_host(mutation.previous)
+            else:
+                raise RollbackError(f"Mutación de Proxy Host desconocida: {mutation.action}")
+            restored_id = int(response.get("id", 0))
+            if not restored_id:
+                raise RollbackError(f"NPM no confirmó la restauración del Proxy Host de {mutation.app_id}")
+            live_ids.add(restored_id)
+            if mutation.app_id in restored_state:
+                restored_state[mutation.app_id]["remote_id"] = restored_id
+        self.state.restore_managed_proxy_hosts(restored_state)
+
+    def _restore_post_domain_hooks(self, managed_snapshot: dict[str, dict[str, Any]]) -> None:
+        original = self.hooks.config
+        restored_config = deepcopy(self.config)
+        try:
+            self.hooks.config = restored_config
+            for app_id, item in managed_snapshot.items():
+                installed = self.state.application(app_id)
+                if not installed or app_id not in self.catalog.modules:
+                    continue
+                restored_config.setdefault("apps", {}).setdefault(app_id, {})["domain"] = str(item["domain"])
+                self.hooks.run(
+                    app_id,
+                    "post_domain",
+                    version=installed["version"],
+                    app_dir=Path(self.config["local_root"]) / app_id,
+                    storage_paths=installed["storage_paths"],
+                    timeout=300,
+                )
+        finally:
+            self.hooks.config = original
 
     def apply(self) -> None:
         npm_state = self.state.application("nginx-proxy-manager")
         if not npm_state:
             raise CommandError("Nginx Proxy Manager no está instalado")
-        if self.state.application("pihole"):
-            self._apply_pihole()
-        self.backup.create("nginx-proxy-manager", reason="pre-domain-config", retention=False)
-        email = str(self.config["admin"].get("email", ""))
-        password = self.secrets.get("nginx-proxy-manager", "NPM_ADMIN_PASSWORD", 36)
-        npm = NpmClient(logger=self.logger)
+
+        operation_id = self.state.begin_operation("domains")
+        dns_state_snapshot = deepcopy(self.state.managed_dns())
+        proxy_state_snapshot = deepcopy(self.state.managed_proxy_hosts())
+        docs_snapshot = self._docs_snapshot()
+        pihole: PiHoleClient | None = None
+        pihole_records_snapshot: list[str] | None = None
+        npm: NpmClient | None = None
+        proxy_journal: list[_ProxyMutation] = []
+        proxy_state_restored = False
+        created_certificate = 0
+
         try:
+            self.state.step(operation_id, "nginx-proxy-manager", "safety-backup", "running")
+            backup = self.backup.create("nginx-proxy-manager", reason="pre-domain-config", retention=False)
+            self.state.step(
+                operation_id,
+                "nginx-proxy-manager",
+                "safety-backup",
+                "succeeded",
+                str(backup["backup_id"]),
+            )
+
+            if self.state.application("pihole"):
+                self.state.step(operation_id, "pihole", "dns", "running")
+                pihole = self.pihole_factory()
+                pihole_records_snapshot = pihole.list_local_records()
+                self._apply_pihole(pihole)
+                self.state.step(operation_id, "pihole", "dns", "succeeded")
+
+            email = str(self.config["admin"].get("email", ""))
+            password = self.secrets.get("nginx-proxy-manager", "NPM_ADMIN_PASSWORD", 36)
+            npm = self.npm_factory()
             npm.authenticate(email, password)
             npm.check_schema()
-            certificate_id = self._certificate(npm)
-            self._apply_proxy_hosts(npm, certificate_id)
-        finally:
-            npm.close()
-        self._write_docs()
+            certificate_id, created_certificate = self._certificate(npm)
+            self.state.step(operation_id, "nginx-proxy-manager", "proxy-hosts", "running")
+            self._apply_proxy_hosts(npm, certificate_id, proxy_journal)
+            self.state.step(operation_id, "nginx-proxy-manager", "proxy-hosts", "succeeded")
+            self._write_docs()
+            self.state.finish_operation(operation_id, "succeeded")
+        except BaseException as exc:
+            rollback_errors: list[str] = []
+            if npm is not None:
+                try:
+                    self._rollback_proxy_journal(npm, proxy_journal, proxy_state_snapshot)
+                    proxy_state_restored = True
+                    if created_certificate:
+                        npm.delete_certificate(created_certificate)
+                    if proxy_journal:
+                        self._restore_post_domain_hooks(proxy_state_snapshot)
+                except BaseException as rollback_exc:
+                    rollback_errors.append(f"NPM: {rollback_exc}")
+            try:
+                if pihole is not None and pihole_records_snapshot is not None:
+                    pihole.replace_local_records(pihole_records_snapshot)
+                self.state.restore_managed_dns(dns_state_snapshot)
+            except BaseException as rollback_exc:
+                rollback_errors.append(f"Pi-hole: {rollback_exc}")
+            try:
+                if not proxy_state_restored:
+                    self.state.restore_managed_proxy_hosts(proxy_state_snapshot)
+                self._restore_docs(docs_snapshot)
+            except BaseException as rollback_exc:
+                rollback_errors.append(f"estado/documentación: {rollback_exc}")
 
-    def _apply_pihole(self) -> None:
-        client = PiHoleClient(self.docker)
+            rollback_status = "failed" if rollback_errors else "succeeded"
+            self.state.finish_operation(
+                operation_id,
+                "failed",
+                error_type=type(exc).__name__,
+                error_message=str(exc),
+                rollback_status=rollback_status,
+            )
+            if rollback_errors:
+                raise RollbackError(
+                    f"Falló la configuración de dominios y también su rollback: {'; '.join(rollback_errors)}"
+                ) from exc
+            raise
+        finally:
+            if npm is not None:
+                npm.close()
+
+    def _apply_pihole(self, client: PiHoleClient | None = None) -> None:
+        client = client or self.pihole_factory()
         records = self.desired_records()
         previous = set(self.state.managed_dns())
         client.reconcile(records, previous)
@@ -106,8 +268,23 @@ class DomainManager:
         try:
             temporary.write_text(token + "\n", encoding="utf-8")
             os.chmod(temporary, 0o600)
-            self.backup.runner.run(["sudo", "install", "-d", "-m", "0700", "-o", "root", "-g", "root", "/etc/homelab/secrets"])
-            self.backup.runner.run(["sudo", "install", "-m", "0600", "-o", "root", "-g", "root", str(temporary), str(self._token_file())])
+            self.backup.runner.run(
+                ["sudo", "install", "-d", "-m", "0700", "-o", "root", "-g", "root", "/etc/homelab/secrets"]
+            )
+            self.backup.runner.run(
+                [
+                    "sudo",
+                    "install",
+                    "-m",
+                    "0600",
+                    "-o",
+                    "root",
+                    "-g",
+                    "root",
+                    str(temporary),
+                    str(self._token_file()),
+                ]
+            )
         finally:
             temporary.unlink(missing_ok=True)
 
@@ -115,11 +292,11 @@ class DomainManager:
         result = self.backup.runner.run(["sudo", "cat", str(self._token_file())], check=False)
         return result.stdout.strip() if result.returncode == 0 else ""
 
-    def _certificate(self, npm: NpmClient) -> int:
+    def _certificate(self, npm: NpmClient) -> tuple[int, int]:
         base = str(self.config["duckdns"].get("base_domain", ""))
         enabled = bool(self.config["duckdns"].get("enabled", False))
         if not enabled or not base:
-            return 0
+            return 0, 0
         base = validate_domain(base)
         if not base.endswith(".duckdns.org"):
             raise ValidationError("El certificado automático solo admite dominios DuckDNS")
@@ -135,11 +312,12 @@ class DomainManager:
         wildcard = f"*.{base}"
         for certificate in npm.list_certificates():
             if wildcard in certificate.get("domain_names", []):
-                return int(certificate.get("id", 0))
+                return int(certificate.get("id", 0)), 0
         providers = npm.dns_providers()
         if not any((item.get("id") or item.get("name")) == "duckdns" for item in providers):
             raise CommandError("La versión instalada de NPM no anuncia el proveedor DuckDNS")
-        return npm.create_certificate(base, str(self.config["admin"]["email"]), token)
+        certificate_id = npm.create_certificate(base, str(self.config["admin"]["email"]), token)
+        return certificate_id, certificate_id
 
     def _lan_subnet(self) -> str:
         raw = str(self.config["network"].get("lan_subnet", ""))
@@ -150,9 +328,35 @@ class DomainManager:
         except ValueError as exc:
             raise ValidationError(f"Subred LAN no válida: {raw}") from exc
 
-    def _apply_proxy_hosts(self, npm: NpmClient, certificate_id: int) -> None:
+    def _apply_proxy_hosts(
+        self, npm: NpmClient, certificate_id: int, journal: list[_ProxyMutation] | None = None
+    ) -> None:
+        journal = journal if journal is not None else []
+        assigned_domains: dict[str, str] = {}
+        for candidate_id, candidate in self.config.get("apps", {}).items():
+            if candidate_id not in self.catalog.modules or not candidate.get("selected"):
+                continue
+            candidate_module = self.catalog.get(candidate_id)
+            candidate_access = str(candidate.get("access", "none"))
+            candidate_domain = str(candidate.get("domain", ""))
+            if (
+                not candidate_module.proxy.enabled
+                or candidate_id == "nginx-proxy-manager"
+                or candidate_access == "none"
+                or not candidate_domain
+            ):
+                continue
+            normalized = validate_domain(candidate_domain)
+            if normalized in assigned_domains and assigned_domains[normalized] != candidate_id:
+                raise ConflictError(
+                    f"El dominio {normalized} está asignado a "
+                    f"{assigned_domains[normalized]} y {candidate_id}"
+                )
+            assigned_domains[normalized] = candidate_id
+
         existing = npm.list_proxy_hosts()
         by_domain: dict[str, dict[str, Any]] = {}
+        by_id = {int(item.get("id", 0)): item for item in existing if item.get("id")}
         for item in existing:
             for domain in item.get("domain_names", []):
                 by_domain[str(domain)] = item
@@ -192,15 +396,26 @@ class DomainManager:
             managed_item = managed.get(app_id)
             if existing_item and not managed_item:
                 raise ConflictError(f"{domain} ya existe en NPM y no fue creado por Homelab Installer")
-            if existing_item and managed_item and int(existing_item.get("id", 0)) != int(managed_item.get("remote_id") or 0):
+            if existing_item and managed_item and int(existing_item.get("id", 0)) != int(
+                managed_item.get("remote_id") or 0
+            ):
                 raise ConflictError(f"{domain} coincide con un Proxy Host manual")
             if managed_item and managed_item.get("remote_id"):
-                response = npm.update_proxy_host(int(managed_item["remote_id"]), request)
+                managed_id = int(managed_item["remote_id"])
+                previous_host = by_id.get(managed_id)
+                if previous_host is None:
+                    raise ConflictError(f"El Proxy Host gestionado de {app_id} ya no existe en NPM")
+                response = npm.update_proxy_host(managed_id, request)
+                remote_id = int(response.get("id", 0))
+                if not remote_id:
+                    raise CommandError(f"NPM no ha confirmado el Proxy Host {domain}")
+                journal.append(_ProxyMutation("update", app_id, remote_id, deepcopy(previous_host)))
             else:
                 response = npm.create_proxy_host(request)
-            remote_id = int(response.get("id", 0))
-            if not remote_id:
-                raise CommandError(f"NPM no ha confirmado el Proxy Host {domain}")
+                remote_id = int(response.get("id", 0))
+                if not remote_id:
+                    raise CommandError(f"NPM no ha confirmado el Proxy Host {domain}")
+                journal.append(_ProxyMutation("create", app_id, remote_id))
             self.state.set_managed_proxy(app_id, domain, remote_id, use_certificate or None)
             installed = self.state.application(app_id)
             if installed:
@@ -215,9 +430,13 @@ class DomainManager:
         for app_id, item in managed.items():
             if app_id in desired_apps:
                 continue
-            remote_id = item.get("remote_id")
+            remote_id = int(item.get("remote_id") or 0)
             if remote_id:
-                npm.delete_proxy_host(int(remote_id))
+                previous_host = by_id.get(remote_id)
+                if previous_host is None:
+                    raise ConflictError(f"El Proxy Host gestionado de {app_id} ya no existe en NPM")
+                npm.delete_proxy_host(remote_id)
+                journal.append(_ProxyMutation("delete", app_id, remote_id, deepcopy(previous_host)))
             self.state.remove_managed_proxy(app_id)
 
     def _write_docs(self) -> None:
@@ -238,7 +457,9 @@ class DomainManager:
             access = str(item.get("access", "none"))
             if not module.proxy.enabled or not domain or access == "none":
                 continue
-            rows.append(f"| {module.name} | `https://{domain}` | {access} | `{module.proxy.host}:{module.proxy.port}` |")
+            rows.append(
+                f"| {module.name} | `https://{domain}` | {access} | `{module.proxy.host}:{module.proxy.port}` |"
+            )
             app_dir = root / app_id
             app_dir.mkdir(parents=True, exist_ok=True)
             (app_dir / "PROXY-HOSTS.md").write_text(

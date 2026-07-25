@@ -142,6 +142,14 @@ def load_module(module_dir: Path) -> ApplicationModule:
         raise ValidationError(f"{app_id}: schema_version de módulo no compatible")
     dependencies = manifest.get("dependencies", {})
     capabilities = manifest.get("capabilities", {})
+    security = manifest.get("security", {})
+    if not isinstance(security, dict):
+        raise ValidationError(f"{app_id}: security debe ser un objeto")
+    if security.get("privileged") not in {"never", "optional", "required"}:
+        raise ValidationError(f"{app_id}: security.privileged no válido")
+    optional_features = security.get("optional_features", [])
+    if not isinstance(optional_features, list) or len(optional_features) != len(set(optional_features)):
+        raise ValidationError(f"{app_id}: security.optional_features no válido")
     proxy_data = manifest.get("proxy", {})
     proxy = ProxyDefinition(
         enabled=bool(proxy_data.get("enabled", False)),
@@ -186,6 +194,7 @@ def load_module(module_dir: Path) -> ApplicationModule:
         required_dependencies=tuple(str(item) for item in dependencies.get("required", [])),
         optional_dependencies=tuple(str(item) for item in dependencies.get("optional", [])),
         capabilities={str(key): bool(value) for key, value in capabilities.items()},
+        security=dict(security),
         storage=_storage(manifest, app_id),
         host_ports=tuple(manifest.get("host_ports", [])),
         proxy=proxy,

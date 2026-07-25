@@ -5,6 +5,10 @@ services:
     image: docker.io/stirlingtools/stirling-pdf:${STIRLING_PDF_VERSION:-2.14.2}
     restart: unless-stopped
     init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${STIRLING_PDF_MEMORY_LIMIT:-4g}
+    pids_limit: ${STIRLING_PDF_PIDS_LIMIT:-1024}
     environment:
       TZ: ${TZ:-Europe/Madrid}
       DISABLE_ADDITIONAL_FEATURES: "false"
@@ -49,8 +53,6 @@ services:
       proxy:
         aliases:
           - stirling-pdf
-    security_opt:
-      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/info/status | grep -q 'UP'"]
       interval: 30s

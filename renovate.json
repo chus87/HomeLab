@@ -1,18 +1,47 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    ":dependencyDashboard"
   ],
   "enabledManagers": [
     "docker-compose",
-    "github-actions"
+    "github-actions",
+    "pep621",
+    "pip_requirements"
   ],
   "labels": [
     "dependencies"
   ],
   "rangeStrategy": "pin",
+  "pinDigests": true,
+  "schedule": [
+    "before 06:00 on Monday"
+  ],
   "packageRules": [
     {
+      "description": "Las acciones deben mantener SHA completo y comentario de versión",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "pinDigests": true,
+      "automerge": false
+    },
+    {
+      "description": "Agrupar dependencias Python no mayores",
+      "matchManagers": [
+        "pep621",
+        "pip_requirements"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "minor"
+      ],
+      "groupName": "python dependencies",
+      "automerge": false
+    },
+    {
+      "description": "Las imágenes se revisan por módulo",
       "matchManagers": [
         "docker-compose"
       ],

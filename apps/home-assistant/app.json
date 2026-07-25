@@ -18,6 +18,17 @@
     "restore": true,
     "host_network": true
   },
+  "security": {
+    "no_new_privileges": true,
+    "privileged": "optional",
+    "capabilities": [],
+    "optional_features": [
+      "hardware-access"
+    ],
+    "notes": [
+      "La función hardware-access habilita privileged y monta /run/dbus; actívala solo para Bluetooth, USB u otro hardware que lo requiera."
+    ]
+  },
   "storage": [
     {
       "id": "config",
@@ -50,7 +61,8 @@
   "host_ports": [
     {
       "protocol": "tcp",
-      "port": 8123
+      "port": 8123,
+      "scope": "lan"
     }
   ],
   "proxy": {

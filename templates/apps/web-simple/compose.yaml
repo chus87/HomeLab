@@ -3,6 +3,11 @@ services:
   __APP_ID__:
     image: example.invalid/__APP_ID__:${__APP_ENV___VERSION:?Define __APP_ENV___VERSION}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${__APP_ENV___MEMORY_LIMIT:-2g}
+    pids_limit: ${__APP_ENV___PIDS_LIMIT:-512}
     expose: ["8080"]
     volumes:
       - type: bind

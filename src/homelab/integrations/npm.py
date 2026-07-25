@@ -111,3 +111,59 @@ class NpmClient:
 
     def delete_proxy_host(self, remote_id: int) -> None:
         self.http.request("DELETE", f"/nginx/proxy-hosts/{remote_id}", headers=self.headers(), expected=(200, 204))
+
+    def delete_certificate(self, certificate_id: int) -> None:
+        self.http.request(
+            "DELETE",
+            f"/nginx/certificates/{certificate_id}",
+            headers=self.headers(),
+            expected=(200, 204),
+        )
+
+    @staticmethod
+    def payload_from_host(item: dict[str, Any]) -> dict[str, Any]:
+        domains = item.get("domain_names", [])
+        if not isinstance(domains, list) or not domains:
+            raise CommandError("Proxy Host de NPM sin dominio")
+        mutable = (
+            "domain_names",
+            "forward_scheme",
+            "forward_host",
+            "forward_port",
+            "access_list_id",
+            "certificate_id",
+            "ssl_forced",
+            "caching_enabled",
+            "block_exploits",
+            "advanced_config",
+            "meta",
+            "allow_websocket_upgrade",
+            "http2_support",
+            "hsts_enabled",
+            "hsts_subdomains",
+            "enabled",
+            "locations",
+        )
+        payload = {key: item[key] for key in mutable if key in item}
+        payload["domain_names"] = [str(domain) for domain in domains]
+        return payload
+
+    def restore_proxy_host(self, remote_id: int, item: dict[str, Any]) -> dict[str, Any]:
+        response = self.http.request(
+            "PUT",
+            f"/nginx/proxy-hosts/{remote_id}",
+            headers=self.headers(),
+            json_data=self.payload_from_host(item),
+            expected=(200, 201),
+        )
+        return response.json()
+
+    def recreate_proxy_host(self, item: dict[str, Any]) -> dict[str, Any]:
+        response = self.http.request(
+            "POST",
+            "/nginx/proxy-hosts",
+            headers=self.headers(),
+            json_data=self.payload_from_host(item),
+            expected=(200, 201),
+        )
+        return response.json()

@@ -4,6 +4,8 @@ import json
 import os
 import re
 import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -91,11 +93,33 @@ def main() -> int:
         rendered = pattern.sub(replace, compose)
         data = yaml.safe_load(rendered)
         assert isinstance(data, dict) and isinstance(data.get("services"), dict)
+        compose_checked = False
+        if shutil.which("docker"):
+            version = subprocess.run(
+                ["docker", "compose", "version"],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if version.returncode == 0:
+                compose_env = os.environ.copy()
+                compose_env.update(env)
+                result = subprocess.run(
+                    ["docker", "compose", "--env-file", str(env_file), "-f", str(app_dir / "compose.yaml"), "config", "--quiet"],
+                    cwd=app_dir,
+                    env=compose_env,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                if result.returncode != 0:
+                    raise SystemExit(f"{app_id}: docker compose config falló: {result.stderr.strip()}")
+                compose_checked = True
         allowed = [str(base / "dockers" / app_id / "data")]
         if mode == "hybrid": allowed.append(str(nas_root))
         for path in storage_paths.values():
             assert any(path.startswith(prefix) for prefix in allowed), path
-        print(f"{app_id} ({mode}): simulación correcta")
+        print(f"{app_id} ({mode}): simulación correcta" + (" + docker compose config" if compose_checked else ""))
     return 0
 
 

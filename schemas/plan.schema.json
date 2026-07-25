@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/homelab/plan.schema.json",
+  "title": "Homelab execution plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "plan_id", "generated_at", "warnings", "preconditions", "applications"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "plan_id": {"type": "string", "pattern": "^plan-[A-Za-z0-9._-]+$"},
+    "generated_at": {"type": "string", "minLength": 1},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "preconditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["config_sha256", "lock_sha256", "catalog_sha256", "state_sha256"],
+      "properties": {
+        "config_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "lock_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "catalog_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "state_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "applications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id", "name", "action", "current_version", "target_version", "dependencies",
+          "storage", "domain", "warnings", "input_sha256", "desired_checksum"
+        ],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?$"},
+          "name": {"type": "string", "minLength": 1},
+          "action": {"enum": ["install", "upgrade", "downgrade", "reconfigure", "start", "stop", "unchanged"]},
+          "current_version": {"type": ["string", "null"]},
+          "target_version": {"type": "string", "minLength": 1},
+          "dependencies": {"type": "array", "items": {"type": "string"}},
+          "storage": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["resource", "backend", "path", "pinned"],
+              "properties": {
+                "resource": {"type": "string"},
+                "backend": {"enum": ["local", "nas"]},
+                "path": {"type": "string"},
+                "pinned": {"type": "boolean"}
+              }
+            }
+          },
+          "domain": {
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "access"],
+                "properties": {
+                  "name": {"type": "string"},
+                  "access": {"enum": ["public", "lan", "none"]}
+                }
+              }
+            ]
+          },
+          "warnings": {"type": "array", "items": {"type": "string"}},
+          "input_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "desired_checksum": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    }
+  }
+}

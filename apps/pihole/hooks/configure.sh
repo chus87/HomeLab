@@ -17,3 +17,14 @@ PIHOLE_CONFIG_PATH=$(env_quote "$STORAGE_PIHOLE_CONFIG_PATH")
 PIHOLE_DNSMASQ_PATH=$(env_quote "$STORAGE_PIHOLE_DNSMASQ_PATH")
 PIHOLE_DOMAIN=$(env_quote "$APP_DOMAIN")
 EOF
+
+if hook_feature_enabled dhcp; then
+  cat > "$APP_DIR/compose.features.yaml" <<'EOF_FEATURES'
+services:
+  pihole:
+    cap_add:
+      - NET_ADMIN
+EOF_FEATURES
+else
+  rm -f "$APP_DIR/compose.features.yaml"
+fi

@@ -1,0 +1,1149 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-01-01T00:00:00Z",
+    "creators": [
+      "Tool: homelab-generate-sbom"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://github.com/chus87/HomeLab/releases/tag/v4.1.0/spdx",
+  "name": "homelab-installer-4.1.0",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Application-b2e8d168e8bc311e2d7d",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:github/chus87/HomeLab@4.1.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "homelab-installer",
+      "versionInfo": "4.1.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-06fe04092b1e91082daa",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: pihole"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/pihole/pihole:2026.07.2?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/pihole/pihole:2026.07.2",
+      "versionInfo": "2026.07.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-16464b6aadf5c2a8afc7",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: lubelogger"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/ghcr.io/hargata/lubelogger:v1.7.0?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ghcr.io/hargata/lubelogger:v1.7.0",
+      "versionInfo": "v1.7.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-4d06748434381fd56e69",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: immich"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/ghcr.io/immich-app/immich-machine-learning:v3.0.3?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ghcr.io/immich-app/immich-machine-learning:v3.0.3",
+      "versionInfo": "v3.0.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-4d21d2c796772f9eed98",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: nginx-proxy-manager"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/library/postgres:17.10-alpine?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/library/postgres:17.10-alpine",
+      "versionInfo": "17.10-alpine"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-5769650fc71e11eb96ce",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: immich"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/ghcr.io/immich-app/immich-server:v3.0.3?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ghcr.io/immich-app/immich-server:v3.0.3",
+      "versionInfo": "v3.0.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-7926b8ec3bcea8fa702b",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: nextcloud"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/library/nextcloud:34.0.1-apache?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/library/nextcloud:34.0.1-apache",
+      "versionInfo": "34.0.1-apache"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-8c2bc8c41014366b4d0d",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: nextcloud"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/library/redis:8.2.7-alpine?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/library/redis:8.2.7-alpine",
+      "versionInfo": "8.2.7-alpine"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-9d4ef2d61a26b4bcf2fa",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: nginx-proxy-manager"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/jc21/nginx-proxy-manager:2.15.1?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/jc21/nginx-proxy-manager:2.15.1",
+      "versionInfo": "2.15.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-a6048645ac1792da9541",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: stirling-pdf"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/stirlingtools/stirling-pdf:2.14.2?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/stirlingtools/stirling-pdf:2.14.2",
+      "versionInfo": "2.14.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-bfd48e04338f711e9270",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: nextcloud"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/library/mariadb:11.8.8?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/library/mariadb:11.8.8",
+      "versionInfo": "11.8.8"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-c86ee202b1bfb042d0b6",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: omnitools"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/iib0011/omni-tools:0.6.0?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/iib0011/omni-tools:0.6.0",
+      "versionInfo": "0.6.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-c8e11851ce6696b1d362",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: home-assistant"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/ghcr.io/home-assistant/home-assistant:2026.7.3?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ghcr.io/home-assistant/home-assistant:2026.7.3",
+      "versionInfo": "2026.7.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-d98b06d4f40ee6ac90d4",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: immich"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23",
+      "versionInfo": "bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
+    },
+    {
+      "SPDXID": "SPDXRef-Container-f3ec03aafdfbe82b9b38",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Módulo: immich"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:docker/docker.io/valkey/valkey:9@sha256:4963247afc4cd33c7d3b2d2816b9f7f8eeebab148d29056c2ca4d7cbc966f2d9?repository_url=docker.io",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "docker.io/valkey/valkey:9@sha256:4963247afc4cd33c7d3b2d2816b9f7f8eeebab148d29056c2ca4d7cbc966f2d9",
+      "versionInfo": "4963247afc4cd33c7d3b2d2816b9f7f8eeebab148d29056c2ca4d7cbc966f2d9"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-0689b3867be8a72a6e36",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: development"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/coverage/7.15.2/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/coverage@7.15.2",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "coverage",
+      "versionInfo": "7.15.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-11722e79113d590032f8",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/packaging/25.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/packaging@25.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "packaging",
+      "versionInfo": "25.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-19b3e72f5dbf7a57f60b",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: development"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/pytest-cov/7.0.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pytest-cov@7.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "pytest-cov",
+      "versionInfo": "7.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-1c2041843b6faf042a7b",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/pygments/2.20.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pygments@2.20.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "pygments",
+      "versionInfo": "2.20.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-32373cc0a11c8c6082c3",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/markdown-it-py/4.2.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/markdown-it-py@4.2.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "markdown-it-py",
+      "versionInfo": "4.2.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-369fcbe87c6f2fdd600b",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/rpds-py/2026.5.1/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/rpds-py@2026.5.1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "rpds-py",
+      "versionInfo": "2026.5.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-36f04c8f7584c551b5fa",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/jsonschema-specifications/2025.9.1/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/jsonschema-specifications@2025.9.1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "jsonschema-specifications",
+      "versionInfo": "2025.9.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-3f6feed6df1c80cb7f2e",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/jsonschema/4.26.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/jsonschema@4.26.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "jsonschema",
+      "versionInfo": "4.26.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-41a61e7b9f081bfd7ab0",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/rich/15.0.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/rich@15.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "rich",
+      "versionInfo": "15.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-5d3af649e468024bf15e",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/referencing/0.37.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/referencing@0.37.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "referencing",
+      "versionInfo": "0.37.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-7b9b33f364b95d8c4793",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/pyyaml/6.0.3/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pyyaml@6.0.3",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "pyyaml",
+      "versionInfo": "6.0.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-7cafea2396a6bce2a8aa",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/typing-extensions/4.15.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/typing-extensions@4.15.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "typing-extensions",
+      "versionInfo": "4.15.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-7d87ed58a937daf52c8c",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: development"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/pluggy/1.6.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pluggy@1.6.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "pluggy",
+      "versionInfo": "1.6.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-81f18c8e7b8fc698118a",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/idna/3.17/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/idna@3.17",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "idna",
+      "versionInfo": "3.17"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-ace2c508b960ecce1bd9",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/httpcore/1.0.9/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/httpcore@1.0.9",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "httpcore",
+      "versionInfo": "1.0.9"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-b407b53912e0b7c2b9bc",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: development"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/pytest/9.0.3/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pytest@9.0.3",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "pytest",
+      "versionInfo": "9.0.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-bab710d03a10838a720a",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/h11/0.16.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/h11@0.16.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "h11",
+      "versionInfo": "0.16.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-bd60e9bee73dcaf24040",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: development"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/iniconfig/2.3.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/iniconfig@2.3.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "iniconfig",
+      "versionInfo": "2.3.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-bd67d6a33c42b31eabe1",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/httpx/0.28.1/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/httpx@0.28.1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "httpx",
+      "versionInfo": "0.28.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-bd9df29ac7ebb0adb91a",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/certifi/2026.5.20/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/certifi@2026.5.20",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "certifi",
+      "versionInfo": "2026.5.20"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-f1c2d156d6fbdfb94b34",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/anyio/4.13.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/anyio@4.13.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "anyio",
+      "versionInfo": "4.13.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-f60cb344649e7dea89d1",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/mdurl/0.1.2/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/mdurl@0.1.2",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "mdurl",
+      "versionInfo": "0.1.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Python-fc29d4f203ec5ef8fb7e",
+      "annotations": [
+        {
+          "annotationDate": "2026-01-01T00:00:00Z",
+          "annotationType": "OTHER",
+          "annotator": "Tool: homelab-generate-sbom",
+          "comment": "Ámbito: runtime"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://pypi.org/project/attrs/26.1.0/",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/attrs@26.1.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "attrs",
+      "versionInfo": "26.1.0"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-Container-06fe04092b1e91082daa",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-16464b6aadf5c2a8afc7",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-4d06748434381fd56e69",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-4d21d2c796772f9eed98",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-5769650fc71e11eb96ce",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-7926b8ec3bcea8fa702b",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-8c2bc8c41014366b4d0d",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-9d4ef2d61a26b4bcf2fa",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-a6048645ac1792da9541",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-bfd48e04338f711e9270",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-c86ee202b1bfb042d0b6",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-c8e11851ce6696b1d362",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-d98b06d4f40ee6ac90d4",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Container-f3ec03aafdfbe82b9b38",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-0689b3867be8a72a6e36",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-11722e79113d590032f8",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-19b3e72f5dbf7a57f60b",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-1c2041843b6faf042a7b",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-32373cc0a11c8c6082c3",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-369fcbe87c6f2fdd600b",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-36f04c8f7584c551b5fa",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-3f6feed6df1c80cb7f2e",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-41a61e7b9f081bfd7ab0",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-5d3af649e468024bf15e",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-7b9b33f364b95d8c4793",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-7cafea2396a6bce2a8aa",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-7d87ed58a937daf52c8c",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-81f18c8e7b8fc698118a",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-ace2c508b960ecce1bd9",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-b407b53912e0b7c2b9bc",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-bab710d03a10838a720a",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-bd60e9bee73dcaf24040",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-bd67d6a33c42b31eabe1",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-bd9df29ac7ebb0adb91a",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-f1c2d156d6fbdfb94b34",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-f60cb344649e7dea89d1",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Python-fc29d4f203ec5ef8fb7e",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Application-b2e8d168e8bc311e2d7d"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Application-b2e8d168e8bc311e2d7d",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

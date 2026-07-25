@@ -131,6 +131,13 @@ class VersionLockStore:
             return str(locked)
         return catalog.get(app_id).versions.recommended
 
+    def save(self, data: dict[str, Any]) -> None:
+        snapshot = migrate_lock(json.loads(json.dumps(data)))
+        validate_lock(snapshot)
+        with file_lock(self.lock_path):
+            atomic_write_json(self.path, snapshot)
+        self.data = snapshot
+
     def update_app(self, app_id: str, version: str, checksum: str, images: list[dict[str, str]]) -> None:
         with file_lock(self.lock_path):
             data = migrate_lock(json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else default_lock())

@@ -50,7 +50,7 @@ homelab versions check
 homelab versions set immich recommended
 ```
 
-Deshabilitar conserva datos. Las imágenes descargadas se fijan por digest.
+Habilitar o deshabilitar solo cambia la selección deseada. Ejecuta después `homelab plan` y `homelab apply` para arrancar o detener los servicios. Deshabilitar conserva datos. Las imágenes descargadas se fijan por digest.
 
 ## 7. Plan e instalación
 
@@ -60,13 +60,27 @@ homelab --dry-run apply
 homelab apply
 ```
 
-SQLite registra operación, fases y heartbeat. Una segunda ejecución no marca como fallida una instalación que continúa activa.
+SQLite registra operación, fases y heartbeat. Una segunda ejecución no marca como fallida una instalación que continúa activa. La transacción es por aplicación: si un módulo anterior ya se confirmó y otro falla, la operación queda como parcialmente completada y el siguiente plan continúa desde el estado real.
 
 ## 8. Dominios
 
 Las aplicaciones pueden configurarse como públicas, solo LAN o sin proxy. El instalador puede gestionar Pi-hole, DuckDNS, certificados y Nginx Proxy Manager. Los registros y Proxy Hosts manuales no se sobrescriben.
 
-## 9. Backups
+## 9. Seguridad de contenedores
+
+Los servicios usan `no-new-privileges`, proceso init y límites configurables. Bases de datos y cachés permanecen en redes internas. Las excepciones no se activan automáticamente:
+
+```bash
+homelab apps features home-assistant
+homelab apps feature home-assistant hardware-access enable
+homelab apps feature pihole dhcp enable
+homelab plan
+homelab apply
+```
+
+`hardware-access` habilita el modo privilegiado y D-Bus para Home Assistant. `dhcp` añade `NET_ADMIN` a Pi-hole. No actives estas funciones si no las necesitas.
+
+## 10. Backups
 
 ```bash
 homelab backup
@@ -81,7 +95,7 @@ homelab backup --init
 
 No vuelvas a usar `--init` en los backups normales. El sistema registra el identificador del repositorio para detectar rutas equivocadas.
 
-## 10. Restauración
+## 11. Restauración
 
 ```bash
 homelab restore APP ORIGEN --verify-only
@@ -90,14 +104,14 @@ homelab restore APP ORIGEN
 
 Se verifican checksums, archivos y rutas. Antes de modificar datos se crea un backup de seguridad. Si la aplicación no supera el healthcheck se intenta rollback. No se sustituyen automáticamente secretos, `.env` ni dominios.
 
-## 11. Tareas automáticas
+## 12. Tareas automáticas
 
 - Backups: martes y viernes a las 03:00.
-- Ubuntu: domingo a las 04:00, reinicio solo tras actualización correcta.
+- Ubuntu: domingo a las 04:00; crea backup previo, no ejecuta `autoremove` automáticamente y reinicia solo si Ubuntu lo requiere. Tras el arranque ejecuta un diagnóstico antes de cerrar el mantenimiento.
 - NAS: vigilancia periódica.
 - DuckDNS: actualización periódica cuando se configura.
 
-## 12. Diagnóstico
+## 13. Diagnóstico
 
 ```bash
 homelab doctor
@@ -106,11 +120,11 @@ homelab --verbose doctor
 
 Código 0: correcto. Código 2: avisos. Código 1: errores. El diagnóstico no inicializa Restic ni crea una carpeta de backup en un NAS ausente.
 
-## 13. Credenciales
+## 14. Credenciales
 
 `/home/credenciales.txt` contiene URL y campos declarados por cada módulo. No incluye contraseñas internas de bases de datos ni tokens técnicos. Tras el primer acceso, guarda las credenciales en un gestor de contraseñas.
 
-## 14. Runtime permanente
+## 15. Runtime permanente
 
 ```bash
 homelab self install
@@ -121,7 +135,7 @@ homelab self rollback
 
 Las versiones se conservan bajo `/opt/homelab-installer/releases`. Después de instalar y verificar el runtime puedes borrar la carpeta descargada.
 
-## 15. Añadir aplicaciones
+## 16. Añadir aplicaciones
 
 ```bash
 homelab scaffold ID PLANTILLA

@@ -10,6 +10,11 @@ services:
   database:
     image: docker.io/library/mariadb:${MARIADB_VERSION:-11.8.8}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${NEXTCLOUD_DATABASE_MEMORY_LIMIT:-4g}
+    pids_limit: ${NEXTCLOUD_DATABASE_PIDS_LIMIT:-512}
     command:
       - --transaction-isolation=READ-COMMITTED
       - --binlog-format=ROW
@@ -41,6 +46,11 @@ services:
   redis:
     image: docker.io/library/redis:${REDIS_VERSION:-8.2.7-alpine}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${NEXTCLOUD_REDIS_MEMORY_LIMIT:-1g}
+    pids_limit: ${NEXTCLOUD_REDIS_PIDS_LIMIT:-256}
     networks:
       - backend
     healthcheck:
@@ -54,6 +64,11 @@ services:
   nextcloud:
     image: docker.io/library/nextcloud:${NEXTCLOUD_VERSION:-34.0.1-apache}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${NEXTCLOUD_MEMORY_LIMIT:-4g}
+    pids_limit: ${NEXTCLOUD_PIDS_LIMIT:-1024}
     environment:
       TZ: ${TZ:-Europe/Madrid}
       MYSQL_HOST: database
@@ -112,6 +127,11 @@ services:
   cron:
     image: docker.io/library/nextcloud:${NEXTCLOUD_VERSION:-34.0.1-apache}
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${NEXTCLOUD_CRON_MEMORY_LIMIT:-2g}
+    pids_limit: ${NEXTCLOUD_CRON_PIDS_LIMIT:-512}
     entrypoint: /cron.sh
     environment:
       TZ: ${TZ:-Europe/Madrid}
@@ -136,6 +156,7 @@ services:
 networks:
   backend:
     driver: bridge
+    internal: true
   proxy:
     external: true
     name: ${PROXY_NETWORK_NAME:-proxy}

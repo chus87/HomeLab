@@ -18,6 +18,17 @@
     "restore": true,
     "host_network": true
   },
+  "security": {
+    "no_new_privileges": true,
+    "privileged": "never",
+    "capabilities": [],
+    "optional_features": [
+      "dhcp"
+    ],
+    "notes": [
+      "La función dhcp añade NET_ADMIN. El servicio DNS normal no recibe esa capacidad."
+    ]
+  },
   "storage": [
     {
       "id": "config",
@@ -45,15 +56,18 @@
   "host_ports": [
     {
       "protocol": "tcp",
-      "port": 53
+      "port": 53,
+      "scope": "lan"
     },
     {
       "protocol": "udp",
-      "port": 53
+      "port": 53,
+      "scope": "lan"
     },
     {
       "protocol": "tcp",
-      "port": 8081
+      "port": 8081,
+      "scope": "lan"
     }
   ],
   "proxy": {

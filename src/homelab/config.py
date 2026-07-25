@@ -156,13 +156,21 @@ def validate_config(data: dict[str, Any]) -> None:
         if not APP_ID_RE.fullmatch(app_id):
             raise ValidationError(f"ID de aplicación no válido: {app_id}")
         _expect_type(app, dict, f"apps.{app_id}")
-        allowed = {"selected", "version", "domain", "access", "uses_nas", "storage_paths"}
+        allowed = {"selected", "version", "domain", "access", "uses_nas", "storage_paths", "features"}
         if set(app) - allowed:
             raise ValidationError(f"apps.{app_id} contiene claves desconocidas")
         if "selected" not in app or not isinstance(app["selected"], bool):
             raise ValidationError(f"apps.{app_id}.selected debe ser booleano")
         if app.get("access", "none") not in {"public", "lan", "none"}:
             raise ValidationError(f"apps.{app_id}.access no válido")
+        features = app.get("features", [])
+        if not isinstance(features, list) or not all(isinstance(feature, str) for feature in features):
+            raise ValidationError(f"apps.{app_id}.features debe ser una lista de identificadores")
+        if len(features) != len(set(features)):
+            raise ValidationError(f"apps.{app_id}.features no puede contener duplicados")
+        for feature in features:
+            if not APP_ID_RE.fullmatch(feature):
+                raise ValidationError(f"Feature no válida en apps.{app_id}: {feature!r}")
         paths = app.get("storage_paths", {})
         if not isinstance(paths, dict):
             raise ValidationError(f"apps.{app_id}.storage_paths debe ser un objeto")

@@ -42,31 +42,60 @@ class CommandRunner:
 
     @staticmethod
     def _terminate_group(process: subprocess.Popen[str], grace_seconds: float = 5.0) -> None:
-        if process.poll() is not None:
-            return
-        try:
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGTERM)
-            else:  # pragma: no cover - Linux is the supported platform.
+        """Terminate the complete command session, not only its leader.
+
+        ``start_new_session=True`` makes the leader PID the process-group ID.  The
+        leader can exit immediately after SIGTERM while one of its children remains
+        alive, so waiting successfully for the leader is not enough.  Always probe
+        the original group and escalate it to SIGKILL when it still exists.
+        """
+
+        if os.name != "posix":  # pragma: no cover - Linux is the supported platform.
+            if process.poll() is None:
                 process.terminate()
-        except ProcessLookupError:
+                try:
+                    process.wait(timeout=grace_seconds)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=grace_seconds)
             return
+
+        process_group = process.pid
+        try:
+            os.killpg(process_group, signal.SIGTERM)
+        except ProcessLookupError:
+            # The complete group has already disappeared.  Reap the leader when it
+            # has exited but has not yet been collected by subprocess.
+            if process.poll() is None:
+                try:
+                    process.wait(timeout=grace_seconds)
+                except subprocess.TimeoutExpired:
+                    pass
+            return
+
         try:
             process.wait(timeout=grace_seconds)
-            return
         except subprocess.TimeoutExpired:
             pass
+
         try:
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGKILL)
-            else:  # pragma: no cover
-                process.kill()
+            os.killpg(process_group, 0)
         except ProcessLookupError:
-            return
-        try:
-            process.wait(timeout=grace_seconds)
-        except subprocess.TimeoutExpired:  # pragma: no cover - SIGKILL should finish it.
-            pass
+            group_exists = False
+        else:
+            group_exists = True
+
+        if group_exists:
+            try:
+                os.killpg(process_group, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+        if process.poll() is None:
+            try:
+                process.wait(timeout=grace_seconds)
+            except subprocess.TimeoutExpired:  # pragma: no cover - SIGKILL should finish it.
+                pass
 
     def run(
         self,
@@ -85,11 +114,15 @@ class CommandRunner:
         terminate_grace: float = 5.0,
     ) -> CommandResult:
         command = tuple(str(item) for item in args)
-        printable = shlex.join(command)
-        for secret in secret_values:
-            if secret:
-                printable = printable.replace(secret, "<redacted>")
-        printable = redact(printable)
+        secrets = tuple(str(secret) for secret in secret_values if secret)
+
+        def sanitize(value: str) -> str:
+            result = value
+            for secret in secrets:
+                result = result.replace(secret, "<redacted>")
+            return redact(result)
+
+        printable = sanitize(shlex.join(command))
         if self.logger:
             self.logger.debug("$ %s", printable)
         if self.dry_run:
@@ -140,7 +173,7 @@ class CommandRunner:
 
         assert result is not None
         if check and result.returncode != 0:
-            detail = redact(result.stderr.strip() or result.stdout.strip())
+            detail = sanitize(result.stderr.strip() or result.stdout.strip())
             if len(detail) > 1000:
                 detail = detail[-1000:]
             raise CommandError(f"Falló ({result.returncode}) {printable}{': ' + detail if detail else ''}")

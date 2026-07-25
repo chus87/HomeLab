@@ -8,7 +8,7 @@ import shutil
 import stat
 import tempfile
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -27,6 +27,7 @@ from .hooks import HookExecutor
 
 _CHECKSUM_RE = re.compile(r"^[0-9a-f]{64}$")
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+_BACKUP_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-[0-9a-f]{8}$")
 
 
 def _sha256(path: Path) -> str:
@@ -535,8 +536,41 @@ class BackupManager:
 
     @staticmethod
     def _filesystem_retention(root: Path, keep: int) -> None:
-        backups = sorted((item for item in root.iterdir() if item.is_dir() and not item.name.startswith(".")), reverse=True)
-        for old in backups[keep:]:
+        """Elimina únicamente backups gestionados y nunca entradas ambiguas o simbólicas."""
+        if keep < 1:
+            raise BackupError("La retención debe conservar al menos un backup")
+        backups: list[tuple[datetime, Path]] = []
+        for item in root.iterdir():
+            if item.is_symlink() or not _BACKUP_ID_RE.fullmatch(item.name):
+                continue
+            try:
+                mode = item.lstat().st_mode
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISDIR(mode):
+                continue
+            manifest = item / "manifest.json"
+            checksums = item / "SHA256SUMS"
+            if manifest.is_symlink() or checksums.is_symlink():
+                continue
+            if not manifest.is_file() or not checksums.is_file():
+                continue
+            try:
+                metadata = json.loads(manifest.read_text(encoding="utf-8"))
+                created_at = datetime.fromisoformat(str(metadata["created_at"]))
+                if created_at.tzinfo is None:
+                    created_at = created_at.replace(tzinfo=timezone.utc)
+            except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if metadata.get("backup_id") != item.name:
+                continue
+            backups.append((created_at, item))
+        ordered = [item for _created_at, item in sorted(backups, key=lambda entry: (entry[0], entry[1].name), reverse=True)]
+        for old in ordered[keep:]:
+            # Vuelve a comprobar que sigue siendo un hijo directo antes de borrar.
+            managed_child(old, root)
+            if old.parent.resolve(strict=True) != root.resolve(strict=True) or old.is_symlink():
+                raise BackupError(f"Backup inseguro durante la retención: {old}")
             shutil.rmtree(old)
 
     def verify(self, source: Path) -> dict[str, Any]:
@@ -566,6 +600,10 @@ class BackupManager:
             candidates = [path for path in restored.rglob("manifest.json") if path.is_file() and not path.is_symlink()]
             if not candidates:
                 raise BackupError("El snapshot Restic no contiene manifest.json")
+            if len(candidates) != 1:
+                raise BackupError(
+                    f"El snapshot Restic contiene {len(candidates)} manifiestos y la restauración es ambigua"
+                )
             payload = candidates[0].parent
             self.verify(payload)
             return payload, restored

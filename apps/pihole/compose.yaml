@@ -7,6 +7,11 @@ services:
     hostname: ${PIHOLE_HOSTNAME:-pihole}
     network_mode: host
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${PIHOLE_MEMORY_LIMIT:-1g}
+    pids_limit: ${PIHOLE_PIDS_LIMIT:-512}
     environment:
       TZ: ${TZ:-Europe/Madrid}
       FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?Define PIHOLE_PASSWORD}
@@ -25,8 +30,6 @@ services:
         target: /etc/dnsmasq.d
         bind:
           create_host_path: false
-    cap_add:
-      - NET_ADMIN
     stop_grace_period: 30s
     logging:
       driver: local

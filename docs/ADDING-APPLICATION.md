@@ -58,8 +58,9 @@ por etiqueta estable o digest. No uses `latest`.
 
 ## 6. Escribir el Compose
 
-El Compose debe leer rutas y secretos desde `.env`. No debe crear directorios
-silenciosamente ni publicar bases de datos.
+El Compose debe leer rutas y secretos desde `.env`. No debe crear directorios silenciosamente ni publicar bases de datos. Añade `init`, `no-new-privileges`, límites configurables de memoria/PIDs y redes internas para datastores.
+
+No introduzcas `privileged`, `cap_add`, red del host, dispositivos o sockets del host sin declararlo en `app.json.security`. Cuando sea opcional, conserva un perfil base seguro y genera `compose.features.yaml` únicamente al activar la función.
 
 ## 7. Implementar `configure.sh`
 

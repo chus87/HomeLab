@@ -7,7 +7,7 @@ from typing import Any
 
 from ..catalog import Catalog
 from ..context import AppContext
-from ..errors import CommandError
+from ..errors import CommandError, ValidationError
 from ..runner import CommandRunner
 
 
@@ -33,6 +33,13 @@ class HookExecutor:
     ) -> dict[str, str]:
         module = self.catalog.get(app_id)
         app_config = self.config.get("apps", {}).get(app_id, {})
+        features = app_config.get("features", [])
+        supported_features = set(module.security.get("optional_features", []))
+        unknown_features = set(features) - supported_features
+        if unknown_features:
+            raise ValidationError(
+                f"{app_id}: funciones de seguridad no soportadas: {', '.join(sorted(unknown_features))}"
+            )
         environment = self.context.hook_environment()
         environment.update(
             {
@@ -46,6 +53,7 @@ class HookExecutor:
                 "HOMELAB_APP_VERSION": version,
                 "HOMELAB_APP_DOMAIN": str(app_config.get("domain", "")),
                 "HOMELAB_APP_ACCESS": str(app_config.get("access", "none")),
+                "HOMELAB_APP_FEATURES_JSON": json.dumps(app_config.get("features", []), sort_keys=True),
                 "HOMELAB_ADMIN_USER": str(self.config["admin"]["user"]),
                 "HOMELAB_ADMIN_EMAIL": str(self.config["admin"]["email"]),
                 "HOMELAB_TIMEZONE": str(self.config["timezone"]),
