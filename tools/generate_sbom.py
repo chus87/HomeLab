@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import hashlib
-import re
+import sys
 import uuid
 from pathlib import Path
+
+sys.dont_write_bytecode = True
 
 from supply_chain import docker_components, load_all_locks, write_json
 
@@ -25,9 +28,9 @@ def spdx_id(kind: str, value: str) -> str:
 
 
 def python_inventory() -> list[dict[str, object]]:
-    runtime, dev = load_all_locks(ROOT)
+    runtime, development = load_all_locks(ROOT)
     inventory: dict[str, dict[str, object]] = {}
-    for scope, entries in (("runtime", runtime), ("development", dev)):
+    for scope, entries in (("runtime", runtime), ("development", development)):
         for item in entries:
             entry = inventory.setdefault(
                 item.normalized_name,
@@ -41,14 +44,27 @@ def python_inventory() -> list[dict[str, object]]:
             )
             if entry["version"] != item.version:
                 raise ValueError(f"Versiones incompatibles para {item.normalized_name}")
-            entry["hashes"].update(item.hashes)  # type: ignore[union-attr]
-            entry["scopes"].add(scope)  # type: ignore[union-attr]
+            hashes = entry["hashes"]
+            scopes = entry["scopes"]
+            if not isinstance(hashes, set) or not isinstance(scopes, set):
+                raise TypeError("Inventario interno inválido")
+            hashes.update(item.hashes)
+            scopes.add(scope)
+
     result: list[dict[str, object]] = []
     for name in sorted(inventory):
         entry = inventory[name]
-        entry["hashes"] = sorted(entry["hashes"])  # type: ignore[arg-type]
-        entry["scopes"] = sorted(entry["scopes"])  # type: ignore[arg-type]
-        result.append(entry)
+        hashes = entry["hashes"]
+        scopes = entry["scopes"]
+        if not isinstance(hashes, set) or not isinstance(scopes, set):
+            raise TypeError("Inventario interno inválido")
+        result.append(
+            {
+                **entry,
+                "hashes": sorted(hashes),
+                "scopes": sorted(scopes),
+            }
+        )
     return result
 
 
@@ -56,6 +72,7 @@ def cyclonedx() -> dict[str, object]:
     project_ref = bom_ref("application", PROJECT, VERSION)
     components: list[dict[str, object]] = []
     component_refs: list[str] = []
+
     for item in python_inventory():
         reference = bom_ref("library", str(item["name"]), str(item["version"]))
         component_refs.append(reference)
@@ -66,12 +83,19 @@ def cyclonedx() -> dict[str, object]:
                 "name": item["name"],
                 "version": item["version"],
                 "purl": item["purl"],
-                "hashes": [{"alg": "SHA-256", "content": value} for value in item["hashes"]],
+                "hashes": [
+                    {"alg": "SHA-256", "content": value}
+                    for value in item["hashes"]
+                ],
                 "properties": [
-                    {"name": "homelab:dependency-scope", "value": ",".join(item["scopes"])}
+                    {
+                        "name": "homelab:dependency-scope",
+                        "value": ",".join(item["scopes"]),
+                    }
                 ],
             }
         )
+
     for item in docker_components(ROOT):
         reference = bom_ref("container", item["app"], item["reference"])
         component_refs.append(reference)
@@ -80,17 +104,26 @@ def cyclonedx() -> dict[str, object]:
                 "bom-ref": reference,
                 "type": "container",
                 "name": item["reference"],
-                "version": item["reference"].rsplit(":", 1)[-1] if ":" in item["reference"] else "unspecified",
+                "version": (
+                    item["reference"].rsplit(":", 1)[-1]
+                    if ":" in item["reference"]
+                    else "unspecified"
+                ),
                 "purl": item["purl"],
-                "properties": [{"name": "homelab:module", "value": item["app"]}],
+                "properties": [
+                    {"name": "homelab:module", "value": item["app"]}
+                ],
             }
         )
+
     components.sort(key=lambda component: str(component["bom-ref"]))
     return {
         "$schema": "https://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
-        "serialNumber": f"urn:uuid:{uuid.uuid5(NAMESPACE, f'cyclonedx:{PROJECT}:{VERSION}')}",
+        "serialNumber": (
+            f"urn:uuid:{uuid.uuid5(NAMESPACE, f'cyclonedx:{PROJECT}:{VERSION}')}"
+        ),
         "version": 1,
         "metadata": {
             "timestamp": CREATED,
@@ -103,7 +136,9 @@ def cyclonedx() -> dict[str, object]:
             },
         },
         "components": components,
-        "dependencies": [{"ref": project_ref, "dependsOn": sorted(component_refs)}],
+        "dependencies": [
+            {"ref": project_ref, "dependsOn": sorted(component_refs)}
+        ],
     }
 
 
@@ -130,8 +165,13 @@ def spdx() -> dict[str, object]:
         }
     ]
     relationships: list[dict[str, str]] = [
-        {"spdxElementId": document_id, "relationshipType": "DESCRIBES", "relatedSpdxElement": project_id}
+        {
+            "spdxElementId": document_id,
+            "relationshipType": "DESCRIBES",
+            "relatedSpdxElement": project_id,
+        }
     ]
+
     for item in python_inventory():
         package_id = spdx_id("Python", f"{item['name']}@{item['version']}")
         packages.append(
@@ -139,72 +179,128 @@ def spdx() -> dict[str, object]:
                 "SPDXID": package_id,
                 "name": item["name"],
                 "versionInfo": item["version"],
-                "downloadLocation": "https://pypi.org/project/" + str(item["name"]) + "/" + str(item["version"]) + "/",
+                "downloadLocation": (
+                    "https://pypi.org/project/"
+                    + str(item["name"])
+                    + "/"
+                    + str(item["version"])
+                    + "/"
+                ),
                 "filesAnalyzed": False,
                 "licenseConcluded": "NOASSERTION",
                 "licenseDeclared": "NOASSERTION",
                 "copyrightText": "NOASSERTION",
+                "checksums": [
+                    {"algorithm": "SHA256", "checksumValue": value}
+                    for value in item["hashes"]
+                ],
                 "externalRefs": [
-                    {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": item["purl"]}
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceType": "purl",
+                        "referenceLocator": item["purl"],
+                    }
                 ],
                 "annotations": [
                     {
-                        "annotationDate": CREATED,
                         "annotationType": "OTHER",
                         "annotator": "Tool: homelab-generate-sbom",
-                        "comment": "Ámbito: " + ",".join(item["scopes"]),
+                        "annotationDate": CREATED,
+                        "comment": "dependency-scope=" + ",".join(item["scopes"]),
                     }
                 ],
             }
         )
-        relationships.append({"spdxElementId": project_id, "relationshipType": "DEPENDS_ON", "relatedSpdxElement": package_id})
+        relationships.append(
+            {
+                "spdxElementId": project_id,
+                "relationshipType": "DEPENDS_ON",
+                "relatedSpdxElement": package_id,
+            }
+        )
+
     for item in docker_components(ROOT):
         package_id = spdx_id("Container", f"{item['app']}:{item['reference']}")
         packages.append(
             {
                 "SPDXID": package_id,
                 "name": item["reference"],
-                "versionInfo": item["reference"].rsplit(":", 1)[-1] if ":" in item["reference"] else "unspecified",
+                "versionInfo": "NOASSERTION",
                 "downloadLocation": "NOASSERTION",
                 "filesAnalyzed": False,
                 "licenseConcluded": "NOASSERTION",
                 "licenseDeclared": "NOASSERTION",
                 "copyrightText": "NOASSERTION",
                 "externalRefs": [
-                    {"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": item["purl"]}
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceType": "purl",
+                        "referenceLocator": item["purl"],
+                    }
                 ],
                 "annotations": [
                     {
-                        "annotationDate": CREATED,
                         "annotationType": "OTHER",
                         "annotator": "Tool: homelab-generate-sbom",
-                        "comment": "Módulo: " + item["app"],
+                        "annotationDate": CREATED,
+                        "comment": "module=" + item["app"],
                     }
                 ],
             }
         )
-        relationships.append({"spdxElementId": project_id, "relationshipType": "DEPENDS_ON", "relatedSpdxElement": package_id})
+        relationships.append(
+            {
+                "spdxElementId": project_id,
+                "relationshipType": "DEPENDS_ON",
+                "relatedSpdxElement": package_id,
+            }
+        )
+
     packages.sort(key=lambda package: str(package["SPDXID"]))
-    relationships.sort(key=lambda relation: (relation["spdxElementId"], relation["relationshipType"], relation["relatedSpdxElement"]))
+    relationships.sort(
+        key=lambda relation: (
+            relation["spdxElementId"],
+            relation["relationshipType"],
+            relation["relatedSpdxElement"],
+        )
+    )
     return {
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": document_id,
         "name": f"{PROJECT}-{VERSION}",
-        "documentNamespace": f"https://github.com/chus87/HomeLab/releases/tag/v{VERSION}/spdx",
-        "creationInfo": {"created": CREATED, "creators": ["Tool: homelab-generate-sbom"]},
+        "documentNamespace": (
+            f"https://github.com/chus87/HomeLab/releases/tag/v{VERSION}/spdx"
+        ),
+        "creationInfo": {
+            "created": CREATED,
+            "creators": ["Tool: homelab-generate-sbom"],
+        },
         "packages": packages,
         "relationships": relationships,
     }
 
 
-def main() -> int:
-    cyclonedx_path = ROOT / "SBOM.cdx.json"
-    spdx_path = ROOT / "SBOM.spdx.json"
+def write_sboms(output_dir: Path) -> tuple[Path, Path]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    cyclonedx_path = output_dir / "SBOM.cdx.json"
+    spdx_path = output_dir / "SBOM.spdx.json"
     write_json(cyclonedx_path, cyclonedx())
     write_json(spdx_path, spdx())
-    print(cyclonedx_path)
-    print(spdx_path)
+    return cyclonedx_path, spdx_path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Genera SBOM deterministas")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=ROOT / "dist",
+        help="Directorio de salida (por defecto: dist)",
+    )
+    args = parser.parse_args()
+    for path in write_sboms(args.output_dir.resolve()):
+        print(path)
     return 0
 
 

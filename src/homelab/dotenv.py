@@ -38,7 +38,3 @@ def parse_dotenv(path: Path) -> dict[str, str]:
         values[key] = parsed[0] if parsed else ""
     return values
 
-
-def quote_dotenv(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-    return f'"{escaped}"'

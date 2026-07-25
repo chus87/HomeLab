@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 from supply_chain import sha256
 
 ROOT = Path(__file__).resolve().parents[1]

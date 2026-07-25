@@ -70,11 +70,6 @@ class RestoreError(HomelabError):
     pass
 
 
-class RollbackCompleted(HomelabError):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, exit_codes.ROLLED_BACK)
-
-
 class RollbackError(HomelabError):
     def __init__(self, message: str) -> None:
         super().__init__(message, exit_codes.ROLLBACK_FAILED)

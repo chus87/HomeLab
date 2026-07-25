@@ -4,6 +4,7 @@ set -Eeuo pipefail
 SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
 ROOT="$(cd -- "$(dirname -- "$SELF")" && pwd)"
 export HOMELAB_ROOT="$ROOT"
+export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 
 if (( EUID == 0 )); then

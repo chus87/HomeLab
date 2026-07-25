@@ -467,7 +467,7 @@ def test_http_errors_redact_query_and_response_secrets() -> None:
 
 
 def test_command_runner_redacts_explicit_secret_from_command_and_error() -> None:
-    logger = logging.getLogger("phase2-runner")
+    logger = logging.getLogger("resilience-runner")
     output: list[str] = []
 
     class ListHandler(logging.Handler):

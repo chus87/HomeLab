@@ -14,7 +14,7 @@ make validate
 make supply-chain
 ```
 
-`make validate` es la comprobación oficial antes de empaquetar. Ejecuta sintaxis, esquemas, catálogo, enlaces de documentación, cobertura Python, simulaciones de módulos y una ejecución limpia de la CLI.
+`make validate` es la comprobación oficial antes de empaquetar. Ejecuta sintaxis, esquemas, catálogo, enlaces de documentación, higiene del repositorio, cobertura Python, simulaciones de módulos y una ejecución limpia de la CLI.
 
 ## Umbral de cobertura
 
@@ -34,7 +34,7 @@ Las áreas de mayor riesgo son:
 
 ## Pruebas de resiliencia
 
-`make test-resilience` ejecuta las regresiones de integridad y tolerancia a fallos. La suite completa añade los contratos de seguridad de la fase 3 y las pruebas de arquitectura, planes persistentes, historial, reanudación y rollback de la fase 4. La matriz de instalación fuerza fallos en estos límites:
+`make test-resilience` ejecuta las regresiones de integridad, tolerancia a fallos, planes persistentes, historial, reanudación y rollback. La suite completa añade los contratos de seguridad de contenedores y cadena de suministro. La matriz de instalación fuerza fallos en estos límites:
 
 1. precheck;
 2. validación de Compose;
@@ -136,7 +136,7 @@ Los resultados de estas pruebas deben registrarse en una checklist de release, i
 
 ## Seguridad operativa
 
-Las pruebas de la fase 3 verifican:
+Las pruebas de seguridad operativa verifican:
 
 - `init`, `no-new-privileges`, memoria y PIDs en todos los servicios;
 - ausencia de puertos publicados en bases de datos y cachés;
@@ -150,7 +150,7 @@ Las pruebas de la fase 3 verifican:
 
 ## Cadena de suministro
 
-La fase 5 añade pruebas para:
+Las pruebas de cadena de suministro verifican:
 
 - pins exactos y hashes SHA-256 en ambos locks;
 - inclusión completa de dependencias directas y transitivas;
@@ -163,3 +163,8 @@ La fase 5 añade pruebas para:
 - matriz CI de Python y workflows de seguridad.
 
 Los análisis de vulnerabilidades necesitan red y bases externas actualizadas. Por ello `pip-audit`, Trivy, CodeQL y Gitleaks se ejecutan en GitHub Actions y no forman parte de una validación local sin conectividad.
+
+
+## Higiene del árbol
+
+La validación rechaza cachés, bytecode, informes temporales, manifiestos, SBOM y checksums en la raíz. Esos artefactos solo pueden existir dentro de `dist/` o en los archivos de una release. Las pruebas se nombran por el comportamiento que cubren, no por iteraciones internas de desarrollo.

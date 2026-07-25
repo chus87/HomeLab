@@ -6,6 +6,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 from supply_chain import load_all_locks
 
 ROOT = Path(__file__).resolve().parents[1]

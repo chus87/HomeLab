@@ -1,12 +1,49 @@
-*.zip
-*.tar.gz
-*.log
+# Runtime configuration and secrets
 .env
 .env.*
 !.env.example
 secrets/
 credentials.txt
 credenciales.txt
+config.json
+versions.lock.json
+state.db
+state.db-*
+logs/
+backups/
+
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Test and analysis output
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Build and release output
+build/
+dist/
+*.zip
+*.tar.gz
+*.sha256
+*.cdx.json
+*.spdx.json
+*provenance*.json
+RELEASE-MANIFEST.json
+SHA256SUMS.txt
+
+# Temporary files and editors
+*.log
+*.swp
+*.swo
+*~
 .DS_Store
+.idea/
+.vscode/

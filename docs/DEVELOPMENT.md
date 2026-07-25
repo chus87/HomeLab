@@ -14,9 +14,10 @@ make test-resilience
 make test-modules
 make validate
 make supply-chain
+make clean
 ```
 
-La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, cobertura Python mínima del 60 %, CLI limpia y simulación local/híbrida de todos los módulos. Consulta [Estrategia de pruebas](TESTING.md) para la matriz de fault injection, Compose, systemd, NAS y restauración. ShellCheck, Ruff, Mypy y yamllint se ejecutan cuando están instalados; en CI deben instalarse antes de `make validate`.
+La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, limpieza del árbol, cobertura Python mínima del 60 %, CLI limpia y simulación local/híbrida de todos los módulos. Consulta [Estrategia de pruebas](TESTING.md) para la matriz de inyección de fallos, Compose, systemd, NAS y restauración. ShellCheck, Ruff, Mypy y yamllint se ejecutan cuando están instalados; en CI se instalan antes de `make validate`.
 
 ## Arquitectura del código
 
@@ -45,4 +46,9 @@ Reglas: no añadir casos especiales al núcleo, no incluir secretos, mantener fa
 make package
 ```
 
-Genera ZIP/TAR.GZ reproducibles, manifiesto, checksums, SBOM CycloneDX/SPDX y procedencia in-toto, y verifica ambos paquetes desde su contenido. Consulta [Cadena de suministro](SUPPLY-CHAIN.md).
+Genera en `dist/` ZIP/TAR.GZ reproducibles, manifiesto, checksums, SBOM CycloneDX/SPDX y procedencia in-toto, y verifica ambos paquetes desde su contenido. La construcción no modifica la raíz del repositorio. Consulta [Cadena de suministro](SUPPLY-CHAIN.md).
+
+
+## Higiene del repositorio
+
+`tools/check_repository.py` rechaza cachés, bytecode, informes temporales y artefactos de release fuera de `dist/`. Ejecuta `make clean` antes de revisar o empaquetar cambios. Los informes puntuales de una ejecución deben publicarse como artefactos externos, no añadirse al árbol fuente.

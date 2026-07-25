@@ -34,15 +34,11 @@ La atomicidad es **por aplicación**, no por plan completo. Si una aplicación a
 
 La reconciliación de dominios crea primero un backup de Nginx Proxy Manager y mantiene un journal compensatorio de registros Pi-hole, Proxy Hosts, certificado nuevo, estado gestionado y documentación. Un fallo intenta deshacer las mutaciones en orden inverso y registra el resultado del rollback.
 
-## Compatibilidad
-
-`compat/v31/` conserva el motor Bash anterior para recuperación. El runtime 4 no lo usa como camino normal.
-
 ## Runtime
 
 Cada versión se instala en una carpeta inmutable. `current` y `previous` son enlaces actualizados atómicamente; el rollback cambia los enlaces y verifica el runtime.
 
-## Endurecimiento 4.1
+## Endurecimiento del núcleo
 
 - Los procesos externos se controlan por grupo y tienen timeout.
 - Los hooks reciben un entorno mínimo.
@@ -52,7 +48,7 @@ Cada versión se instala en una carpeta inmutable. `current` y `previous` son en
 - Acceso y credenciales se declaran en cada módulo.
 - El logging JSONL rota por tamaño y conserva permisos 0600.
 
-## Seguridad operativa — fase 3
+## Seguridad operativa
 
 El descriptor de módulo declara una sección `security` con privilegios, capacidades y funciones opcionales. El Compose base utiliza el perfil menos privilegiado. Las excepciones se generan en `compose.features.yaml`, situado entre `compose.yaml` y `compose.lock.yaml` en el orden de combinación.
 
@@ -62,7 +58,7 @@ Las redes internas separan bases de datos y cachés. Los servicios que necesitan
 
 La actualización de Ubuntu crea un backup antes de `apt-get`, no elimina paquetes automáticamente salvo opt-in y utiliza un servicio posterior al arranque para cerrar el marcador de mantenimiento únicamente después de un diagnóstico aceptable.
 
-## Arquitectura de aplicación — fase 4
+## Arquitectura de aplicación
 
 `cli.py` es únicamente el punto de entrada y el dispatcher. Los comandos se separan en `commands/catalog.py`, `commands/configuration.py`, `commands/lifecycle.py`, `commands/interactive.py` y `commands/development.py`. La construcción del grafo de dependencias reside en `runtime.py`.
 

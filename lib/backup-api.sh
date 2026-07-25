@@ -24,7 +24,7 @@ brsync(){
 }
 benv(){
   local key=$1
-  python3 "$HOMELAB_ROOT/tools/runtime.py" dotenv-get "$APP_DIR/.env" "$key"
+  python3 "$HOMELAB_ROOT/tools/runtime.py" "$APP_DIR/.env" "$key"
 }
 bstop(){ if bproject_running; then bcompose stop; export BACKUP_RESTART_REQUIRED=1; fi; }
 brestart(){ if [[ "${BACKUP_RESTART_REQUIRED:-0}" == 1 ]]; then bcompose up -d --remove-orphans >/dev/null; export BACKUP_RESTART_REQUIRED=0; fi; }

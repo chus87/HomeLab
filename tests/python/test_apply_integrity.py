@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from homelab.catalog import Catalog
-from homelab.cli import cmd_apps
+from homelab.commands.catalog import cmd_apps
 from homelab.config import ConfigStore, default_config
 from homelab.context import AppContext
 from homelab.db import StateStore

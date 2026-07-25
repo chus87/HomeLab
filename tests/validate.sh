@@ -4,6 +4,7 @@ IFS=$'\n\t'
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SUITE=${1:-all}
 TEST_TIMEOUT=${TEST_TIMEOUT:-300}
+export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 VALIDATION_TMP=$(mktemp -d -t homelab-validation.XXXXXXXX)
 cleanup_validation() { rm -rf "$VALIDATION_TMP"; }
@@ -14,20 +15,21 @@ trap 'exit 143' TERM
 case "$SUITE" in fast|integration|all) ;; *) echo 'Uso: tests/validate.sh [fast|integration|all]' >&2; exit 2 ;; esac
 
 printf '== Sintaxis Bash ==\n'
-find "$ROOT" -type f -name '*.sh' -not -path '*/dist/*' -not -path '*/compat/v31/*' -print0 | xargs -0 -n1 bash -n
+find "$ROOT" -type f -name '*.sh' -not -path '*/dist/*' -print0 | xargs -0 -n1 bash -n
 bash -n "$ROOT/homelab"
 
 printf '== Python ==\n'
 PYTHONPYCACHEPREFIX="$VALIDATION_TMP/pycache" python3 -m compileall -q "$ROOT/src" "$ROOT/tools" "$ROOT/tests/python"
 python3 "$ROOT/tools/validate.py"
 python3 "$ROOT/tools/check_docs.py"
+python3 "$ROOT/tools/check_repository.py"
 python3 "$ROOT/tools/verify_dependency_lock.py"
 python3 "$ROOT/tools/check_action_pins.py"
-python3 "$ROOT/tools/generate_sbom.py"
+python3 "$ROOT/tools/generate_sbom.py" --output-dir "$VALIDATION_TMP/sbom"
 python3 "$ROOT/tools/verify_supply_chain.py"
 
 printf '== Pruebas unitarias ==\n'
-timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" python3 -m pytest -q --cov=homelab --cov-report=term --cov-fail-under=60 "$ROOT/tests/python"
+timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" env PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$VALIDATION_TMP/.coverage" python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-report=term --cov-fail-under=60 "$ROOT/tests/python"
 
 if [[ "$SUITE" != fast ]]; then
   printf '== Simulación de módulos ==\n'

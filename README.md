@@ -82,7 +82,7 @@ NAS/dockers/backups/                    backups, si existe NAS
 
 ## Documentación
 
-- [Manual PDF](docs/MANUAL-HOMELAB-INSTALLER-4.1.pdf)
+- [Índice de documentación](docs/README.md)
 - [Primera instalación](docs/QUICKSTART.md)
 - [Manual de usuario](docs/USER-GUIDE.md)
 - [Referencia de comandos](docs/COMMAND-REFERENCE.md)
@@ -99,8 +99,7 @@ NAS/dockers/backups/                    backups, si existe NAS
 - [Estrategia de pruebas](docs/TESTING.md)
 - [Cadena de suministro](docs/SUPPLY-CHAIN.md)
 - [Solución de problemas](docs/TROUBLESHOOTING.md)
-- [Plan de endurecimiento 4.1](docs/PLAN-HARDENING-4.1.0.md)
-- [Notas de la versión](docs/RELEASE-NOTES-4.1.0.md)
+- [Historial de cambios](CHANGELOG.md)
 
 ## Validación
 
@@ -110,7 +109,7 @@ make supply-chain
 make package
 ```
 
-La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, locks con hashes, acciones fijadas por SHA, SBOM, al menos un 60 % de cobertura, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
+La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del árbol, locks con hashes, acciones fijadas por SHA, SBOM, al menos un 60 % de cobertura, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
 
 ## Limitación
 

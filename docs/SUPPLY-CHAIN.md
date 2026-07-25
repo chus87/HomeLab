@@ -43,7 +43,7 @@ uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
 ## SBOM
 
-Cada árbol fuente y cada release contienen:
+Cada release contiene:
 
 - `SBOM.cdx.json`: CycloneDX 1.6;
 - `SBOM.spdx.json`: SPDX 2.3.
@@ -56,11 +56,13 @@ Los inventarios incluyen:
 - imágenes declaradas por los módulos Compose;
 - relación de dependencia con Homelab Installer.
 
-Los SBOM se generan de forma determinista:
+Los SBOM se generan de forma determinista en `dist/`:
 
 ```bash
 make sbom
 ```
+
+La construcción copia el árbol fuente a un directorio temporal, añade allí los SBOM y los manifiestos internos y crea los archivos finales. Ningún artefacto generado se escribe en la raíz del repositorio.
 
 ## Manifiesto y checksums
 

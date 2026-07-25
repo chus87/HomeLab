@@ -84,14 +84,16 @@ def test_all_external_actions_are_pinned_by_full_sha() -> None:
         assert version
 
 
-def test_sboms_are_deterministic_and_cover_python_and_containers() -> None:
-    subprocess.run([sys.executable, "tools/generate_sbom.py"], cwd=ROOT, check=True)
-    first = (digest(ROOT / "SBOM.cdx.json"), digest(ROOT / "SBOM.spdx.json"))
-    subprocess.run([sys.executable, "tools/generate_sbom.py"], cwd=ROOT, check=True)
-    second = (digest(ROOT / "SBOM.cdx.json"), digest(ROOT / "SBOM.spdx.json"))
+def test_sboms_are_deterministic_and_cover_python_and_containers(tmp_path: Path) -> None:
+    output = tmp_path / "sbom"
+    command = [sys.executable, "tools/generate_sbom.py", "--output-dir", str(output)]
+    subprocess.run(command, cwd=ROOT, check=True)
+    first = (digest(output / "SBOM.cdx.json"), digest(output / "SBOM.spdx.json"))
+    subprocess.run(command, cwd=ROOT, check=True)
+    second = (digest(output / "SBOM.cdx.json"), digest(output / "SBOM.spdx.json"))
     assert first == second
 
-    cdx = json.loads((ROOT / "SBOM.cdx.json").read_text(encoding="utf-8"))
+    cdx = json.loads((output / "SBOM.cdx.json").read_text(encoding="utf-8"))
     names = {component["name"] for component in cdx["components"]}
     assert "httpx" in names
     assert "pytest" in names
@@ -99,9 +101,15 @@ def test_sboms_are_deterministic_and_cover_python_and_containers() -> None:
         assert item["reference"] in names
 
 
-def test_spdx_sbom_describes_current_release() -> None:
+def test_spdx_sbom_describes_current_release(tmp_path: Path) -> None:
+    output = tmp_path / "sbom"
+    subprocess.run(
+        [sys.executable, "tools/generate_sbom.py", "--output-dir", str(output)],
+        cwd=ROOT,
+        check=True,
+    )
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    spdx = json.loads((ROOT / "SBOM.spdx.json").read_text(encoding="utf-8"))
+    spdx = json.loads((output / "SBOM.spdx.json").read_text(encoding="utf-8"))
     assert spdx["spdxVersion"] == "SPDX-2.3"
     assert spdx["name"] == f"homelab-installer-{version}"
     assert any(package["name"] == "homelab-installer" for package in spdx["packages"])

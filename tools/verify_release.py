@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -11,13 +11,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+from supply_chain import sha256
 
 
 def safe_destination(root: Path, name: str) -> Path:
@@ -115,13 +111,35 @@ def verify_external(archive: Path) -> None:
 
 
 def run_checks(root: Path) -> None:
-    subprocess.run([sys.executable, str(root / "tools/verify_dependency_lock.py")], check=True, cwd=root)
-    subprocess.run([sys.executable, str(root / "tools/check_action_pins.py")], check=True, cwd=root)
-    subprocess.run([sys.executable, str(root / "tools/validate.py")], check=True, cwd=root)
+    environment = os.environ.copy()
+    environment["HOMELAB_ALLOW_RELEASE_ARTIFACTS"] = "1"
+    subprocess.run(
+        [sys.executable, str(root / "tools/verify_dependency_lock.py")],
+        check=True,
+        cwd=root,
+        env=environment,
+    )
+    subprocess.run(
+        [sys.executable, str(root / "tools/check_action_pins.py")],
+        check=True,
+        cwd=root,
+        env=environment,
+    )
+    subprocess.run(
+        [sys.executable, str(root / "tools/validate.py")],
+        check=True,
+        cwd=root,
+        env=environment,
+    )
     scripts = list(root.rglob("*.sh"))
     for script in scripts:
-        subprocess.run(["bash", "-n", str(script)], check=True)
-    subprocess.run([str(root / "tests/validate.sh"), "fast"], check=True, cwd=root)
+        subprocess.run(["bash", "-n", str(script)], check=True, env=environment)
+    subprocess.run(
+        [str(root / "tests/validate.sh"), "fast"],
+        check=True,
+        cwd=root,
+        env=environment,
+    )
 
 
 def main() -> int:

@@ -106,8 +106,6 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("nas")
     internal = sub.add_parser("internal")
     internal.add_argument("internal_action", choices=["nas-watch", "duckdns-update"])
-    legacy = sub.add_parser("legacy")
-    legacy.add_argument("legacy_args", nargs=argparse.REMAINDER)
     return parser
 
 

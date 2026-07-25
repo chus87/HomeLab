@@ -34,7 +34,7 @@ from .integrations import DuckDnsClient
 from .runtime import Runtime
 from .ui import Ui
 
-__all__ = ["Runtime", "cmd_apps", "dispatch", "main", "source_root"]
+__all__ = ["dispatch", "main"]
 
 
 def dispatch(runtime: Runtime, args: argparse.Namespace) -> int:
@@ -72,11 +72,6 @@ def dispatch(runtime: Runtime, args: argparse.Namespace) -> int:
             timeout=3600,
         ).returncode,
         "internal": lambda: cmd_internal(runtime, args),
-        "legacy": lambda: runtime.runner.run(
-            [str(runtime.context.source_root / "compat/v31/homelab-legacy.sh"), *args.legacy_args],
-            capture=False,
-            check=False,
-        ).returncode,
     }
     handler = handlers.get(command)
     if handler is None:

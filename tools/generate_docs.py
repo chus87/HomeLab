@@ -3,71 +3,126 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-rows = []
-for manifest_path in sorted((ROOT / "apps").glob("*/app.json")):
-    app = json.loads(manifest_path.read_text(encoding="utf-8"))
-    versions = json.loads((manifest_path.parent / "versions.json").read_text(encoding="utf-8"))
-    if app.get("status") != "active":
-        continue
-    rows.append((app.get("order", 9999), app, versions))
-rows.sort(key=lambda x: (x[0], x[1]["name"].lower()))
 
-out = [
-    "# Catálogo de aplicaciones",
-    "",
-    "> Documento generado automáticamente con `./homelab.sh docs`. No lo edites a mano.",
-    "",
-    "| Aplicación | Categoría | Recomendada | Proxy | Red host | Backup | NAS preferido |",
-    "|---|---|---:|---|---|---|---|",
-]
-for _, app, versions in rows:
-    nas = ", ".join(x["id"] for x in app["storage"] if x["preferred"] == "nas") or "—"
-    out.append(
-        f"| [{app['name']}](../apps/{app['id']}/README.md) | {app['category']} | "
-        f"`{versions['recommended']}` | {'sí' if app['capabilities']['proxy'] else 'no'} | "
-        f"{'sí' if app['capabilities']['host_network'] else 'no'} | "
-        f"{'sí' if app['backup']['supported'] else 'no'} | {nas} |"
+
+def load_active_modules() -> list[tuple[int, dict[str, Any], dict[str, Any]]]:
+    modules: list[tuple[int, dict[str, Any], dict[str, Any]]] = []
+    for manifest_path in sorted((ROOT / "apps").glob("*/app.json")):
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("status") != "active":
+            continue
+        versions = json.loads(
+            (manifest_path.parent / "versions.json").read_text(encoding="utf-8")
+        )
+        modules.append((int(manifest.get("order", 9999)), manifest, versions))
+    return sorted(modules, key=lambda item: (item[0], item[1]["name"].lower()))
+
+
+def proxy_description(manifest: dict[str, Any]) -> str:
+    proxy = manifest["proxy"]
+    if not proxy["enabled"]:
+        return "No usa Proxy Host."
+    scheme = proxy.get("scheme", "http")
+    return (
+        f"`{scheme}://{proxy['host']}:{proxy['port']}`; "
+        f"acceso propuesto `{proxy['default_access']}`."
     )
 
-out += ["", "## Fichas", ""]
-for _, app, versions in rows:
-    deps = ", ".join(f"`{x}`" for x in app["dependencies"]["required"]) or "ninguna"
-    ports = ", ".join(f"`{x['protocol']}/{x['port']}`" for x in app["host_ports"]) or "ninguno"
-    proxy = "No usa Proxy Host."
-    if app["proxy"]["enabled"]:
-        proxy = (
-            f"`{app['proxy']['scheme'] if 'scheme' in app['proxy'] else 'http'}://"
-            f"{app['proxy']['host']}:{app['proxy']['port']}`; acceso propuesto "
-            f"`{app['proxy']['default_access']}`."
-        )
-    local_items = [x["id"] for x in app["storage"] if x["preferred"] == "local"]
-    nas_items = [x["id"] for x in app["storage"] if x["preferred"] == "nas"]
-    images = [x["reference"] for x in versions["images"]]
-    out += [
-        f"### {app['name']}",
+
+def render_catalog(
+    modules: list[tuple[int, dict[str, Any], dict[str, Any]]],
+) -> str:
+    output = [
+        "# Catálogo de aplicaciones",
         "",
-        app["description"] + ".",
+        "> Documento generado automáticamente con `homelab docs`. No lo edites a mano.",
         "",
-        f"- **ID:** `{app['id']}`",
-        f"- **Versión recomendada:** `{versions['recommended']}`",
-        f"- **Dependencias obligatorias:** {deps}",
-        f"- **Puertos del host:** {ports}",
-        f"- **Proxy:** {proxy}",
-        f"- **Datos preferentemente locales:** {', '.join(local_items) if local_items else 'ninguno'}",
-        f"- **Datos preferentemente en NAS:** {', '.join(nas_items) if nas_items else 'ninguno'}",
-        f"- **Backup:** {'sí' if app['backup']['supported'] else 'no'}; consistencia `{app['backup']['consistency']}`",
-        f"- **Restauración automática:** {'sí' if app['restore']['supported'] else 'no'}",
-        "- **Imágenes:**",
+        "| Aplicación | Categoría | Recomendada | Proxy | Red host | Backup | NAS preferido |",
+        "|---|---|---:|---|---|---|---|",
     ]
-    out += [f"  - `{image}`" for image in images]
-    out += [""]
 
-out += ["## Orden de instalación", ""]
-for i, (_, app, _) in enumerate(rows, 1):
-    deps = ", ".join(app["dependencies"]["required"]) or "ninguna"
-    out.append(f"{i}. **{app['name']}** (`{app['id']}`), dependencias: {deps}.")
+    for _, manifest, versions in modules:
+        nas = ", ".join(
+            item["id"]
+            for item in manifest["storage"]
+            if item["preferred"] == "nas"
+        ) or "—"
+        output.append(
+            f"| [{manifest['name']}](../apps/{manifest['id']}/README.md) | "
+            f"{manifest['category']} | `{versions['recommended']}` | "
+            f"{'sí' if manifest['capabilities']['proxy'] else 'no'} | "
+            f"{'sí' if manifest['capabilities']['host_network'] else 'no'} | "
+            f"{'sí' if manifest['backup']['supported'] else 'no'} | {nas} |"
+        )
 
-(ROOT / "docs" / "APPLICATIONS.md").write_text("\n".join(out) + "\n", encoding="utf-8")
-print(ROOT / "docs" / "APPLICATIONS.md")
+    output.extend(["", "## Fichas", ""])
+    for _, manifest, versions in modules:
+        dependencies = ", ".join(
+            f"`{dependency}`"
+            for dependency in manifest["dependencies"]["required"]
+        ) or "ninguna"
+        ports = ", ".join(
+            f"`{item['protocol']}/{item['port']}`"
+            for item in manifest["host_ports"]
+        ) or "ninguno"
+        local_items = [
+            item["id"]
+            for item in manifest["storage"]
+            if item["preferred"] == "local"
+        ]
+        nas_items = [
+            item["id"]
+            for item in manifest["storage"]
+            if item["preferred"] == "nas"
+        ]
+
+        output.extend(
+            [
+                f"### {manifest['name']}",
+                "",
+                manifest["description"] + ".",
+                "",
+                f"- **ID:** `{manifest['id']}`",
+                f"- **Versión recomendada:** `{versions['recommended']}`",
+                f"- **Dependencias obligatorias:** {dependencies}",
+                f"- **Puertos del host:** {ports}",
+                f"- **Proxy:** {proxy_description(manifest)}",
+                "- **Datos preferentemente locales:** "
+                + (", ".join(local_items) if local_items else "ninguno"),
+                "- **Datos preferentemente en NAS:** "
+                + (", ".join(nas_items) if nas_items else "ninguno"),
+                "- **Backup:** "
+                + ("sí" if manifest["backup"]["supported"] else "no")
+                + f"; consistencia `{manifest['backup']['consistency']}`",
+                "- **Restauración automática:** "
+                + ("sí" if manifest["restore"]["supported"] else "no"),
+                "- **Imágenes:**",
+            ]
+        )
+        output.extend(
+            f"  - `{image['reference']}`" for image in versions["images"]
+        )
+        output.append("")
+
+    output.extend(["## Orden de instalación", ""])
+    for index, (_, manifest, _) in enumerate(modules, 1):
+        dependencies = ", ".join(manifest["dependencies"]["required"]) or "ninguna"
+        output.append(
+            f"{index}. **{manifest['name']}** (`{manifest['id']}`), "
+            f"dependencias: {dependencies}."
+        )
+    return "\n".join(output) + "\n"
+
+
+def main() -> int:
+    destination = ROOT / "docs" / "APPLICATIONS.md"
+    destination.write_text(render_catalog(load_active_modules()), encoding="utf-8")
+    print(destination)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
