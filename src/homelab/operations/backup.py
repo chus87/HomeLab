@@ -1,43 +1,39 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
 import shutil
-import stat
 import tempfile
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
-from typing import Any
-from urllib.parse import urlparse
+from typing import cast
 
 from ..catalog import Catalog
 from ..config import atomic_write_json
 from ..context import AppContext
 from ..db import StateStore
-from ..errors import BackupError, MissingDependencyError
+from ..errors import BackupError
 from ..locks import file_lock
-from ..models import ApplicationModule
+from ..models import ApplicationModule, InstalledApplication
 from ..types import JsonObject
-from ..paths import managed_child
 from ..runner import CommandRunner
 from ..services import DockerService
 from ..storage import StorageManager
+from .backup_integrity import verify_checksums, write_checksums
+from .backup_retention import prune_filesystem_backups
 from .hooks import HookExecutor
+from .restic_backend import ResticBackend
 
-_CHECKSUM_RE = re.compile(r"^[0-9a-f]{64}$")
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-_BACKUP_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-[0-9a-f]{8}$")
-
 
 @dataclass(slots=True)
 class _BackupTransaction:
     app_id: str
     module: ApplicationModule
-    installed: JsonObject
+    installed: InstalledApplication
     storage_paths: dict[str, str]
     backend: str
     backup_id: str
@@ -49,307 +45,11 @@ class _BackupTransaction:
     manifest: JsonObject = field(default_factory=dict)
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _safe_relative(root: Path, relative: str) -> Path:
-    candidate = Path(relative)
-    if candidate.is_absolute() or not candidate.parts or ".." in candidate.parts:
-        raise BackupError(f"Ruta de checksum insegura: {relative}")
-    resolved_root = root.resolve(strict=True)
-    path = root / candidate
-    try:
-        path.resolve(strict=False).relative_to(resolved_root)
-    except ValueError as exc:
-        raise BackupError(f"Ruta de checksum fuera del backup: {relative}") from exc
-    return path
-
-
-def _regular_files(root: Path) -> dict[str, Path]:
-    if root.is_symlink() or not root.is_dir():
-        raise BackupError(f"El backup no es un directorio regular: {root}")
-    result: dict[str, Path] = {}
-    for current, directories, files in os.walk(root, followlinks=False):
-        current_path = Path(current)
-        for name in list(directories):
-            path = current_path / name
-            mode = path.lstat().st_mode
-            if stat.S_ISLNK(mode):
-                raise BackupError(f"El backup contiene un enlace simbólico: {path.relative_to(root)}")
-            if not stat.S_ISDIR(mode):
-                raise BackupError(f"El backup contiene una entrada especial: {path.relative_to(root)}")
-        for name in files:
-            path = current_path / name
-            relative = path.relative_to(root).as_posix()
-            mode = path.lstat().st_mode
-            if stat.S_ISLNK(mode):
-                raise BackupError(f"El backup contiene un enlace simbólico: {relative}")
-            if not stat.S_ISREG(mode):
-                raise BackupError(f"El backup contiene una entrada especial: {relative}")
-            if relative != "SHA256SUMS":
-                result[relative] = path
-    return result
-
-
-def write_checksums(root: Path) -> None:
-    files = _regular_files(root)
-    entries = [f"{_sha256(path)}  {relative}" for relative, path in sorted(files.items())]
-    checksum_file = root / "SHA256SUMS"
-    checksum_file.write_text("\n".join(entries) + "\n", encoding="utf-8")
-    os.chmod(checksum_file, 0o600)
-
-
-def verify_checksums(root: Path) -> None:
-    checksum_file = root / "SHA256SUMS"
-    if checksum_file.is_symlink() or not checksum_file.is_file():
-        raise BackupError(f"Falta {checksum_file}")
-    expected_paths: dict[str, str] = {}
-    for line in checksum_file.read_text(encoding="utf-8").splitlines():
-        expected, separator, relative = line.partition("  ")
-        if not separator or not _CHECKSUM_RE.fullmatch(expected):
-            raise BackupError(f"Línea de checksum inválida: {line}")
-        if relative in expected_paths:
-            raise BackupError(f"Checksum duplicado: {relative}")
-        path = _safe_relative(root, relative)
-        if path.is_symlink() or not path.is_file() or not stat.S_ISREG(path.lstat().st_mode):
-            raise BackupError(f"Fichero de backup inválido: {relative}")
-        expected_paths[relative] = expected
-    actual = _regular_files(root)
-    if set(actual) != set(expected_paths):
-        missing = sorted(set(expected_paths) - set(actual))
-        extra = sorted(set(actual) - set(expected_paths))
-        raise BackupError(f"Contenido distinto del manifiesto de checksums; faltan={missing}, sobran={extra}")
-    for relative, path in actual.items():
-        if _sha256(path) != expected_paths[relative]:
-            raise BackupError(f"Checksum incorrecto: {relative}")
-
-
-class ResticBackend:
-    def __init__(
-        self,
-        config: dict[str, Any],
-        runner: CommandRunner,
-        state: StateStore,
-        storage: StorageManager,
-    ) -> None:
-        self.config = config
-        self.runner = runner
-        self.state = state
-        self.storage = storage
-
-    @property
-    def repository(self) -> str:
-        return str(self.config["backup"].get("restic_repository", ""))
-
-    @property
-    def password_file(self) -> str:
-        return str(self.config["backup"].get("restic_password_file", ""))
-
-    def environment(self) -> dict[str, str]:
-        if not self.repository or not self.password_file:
-            raise BackupError("Restic necesita repository y password_file")
-        password = Path(self.password_file)
-        if password.is_symlink() or not password.is_file():
-            raise BackupError(f"Fichero de contraseña Restic no disponible: {password}")
-        return {
-            "PATH": os.environ.get("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"),
-            "HOME": str(Path.home()),
-            "LANG": os.environ.get("LANG", "C.UTF-8"),
-            "RESTIC_REPOSITORY": self.repository,
-            "RESTIC_PASSWORD_FILE": self.password_file,
-        }
-
-    def _local_path(self) -> Path | None:
-        repository = self.repository
-        if repository.startswith("local:"):
-            return Path(repository.split(":", 1)[1]).expanduser()
-        parsed = urlparse(repository)
-        if parsed.scheme:
-            return None
-        return Path(repository).expanduser()
-
-    def _validate_destination(self, *, create: bool) -> tuple[str, str]:
-        local = self._local_path()
-        if local is None:
-            return "", "remote"
-        nas_root_raw = str(self.config["storage"].get("nas_root", ""))
-        mountpoint = ""
-        filesystem = "local"
-        if nas_root_raw:
-            nas_root = Path(nas_root_raw).expanduser()
-            try:
-                local.resolve(strict=False).relative_to(nas_root.resolve(strict=False))
-            except ValueError:
-                pass
-            else:
-                status = self.storage.require_nas_path(local, require_write=create)
-                mountpoint = str(status.mountpoint or "")
-                filesystem = status.filesystem
-        if local.is_symlink():
-            raise BackupError(f"Se rechaza un enlace simbólico como repositorio Restic: {local}")
-        if create:
-            local.parent.mkdir(parents=True, exist_ok=True)
-        return mountpoint, filesystem
-
-    def _require_binary(self) -> None:
-        if shutil.which("restic") is None:
-            raise MissingDependencyError("Restic no está instalado")
-
-    def repository_id(self) -> str:
-        self._require_binary()
-        self._validate_destination(create=False)
-        result = self.runner.run(
-            ["restic", "cat", "config"],
-            env=self.environment(),
-            inherit_environment=False,
-            check=False,
-            timeout=120,
-        )
-        if result.returncode != 0:
-            raise BackupError("El repositorio Restic no existe o no es accesible")
-        try:
-            data = json.loads(result.stdout)
-        except json.JSONDecodeError as exc:
-            raise BackupError("Restic devolvió una configuración inválida") from exc
-        repository_id = str(data.get("id", ""))
-        if not repository_id:
-            raise BackupError("No se pudo obtener el identificador del repositorio Restic")
-        return repository_id
-
-    def ensure_exists(self) -> str:
-        repository_id = self.repository_id()
-        known = self.state.backup_repository(self.repository)
-        if known and str(known.get("repository_id")) != repository_id:
-            raise BackupError(
-                "El repositorio Restic no coincide con el registrado. "
-                "Revisa el montaje antes de continuar."
-            )
-        mountpoint, filesystem = self._validate_destination(create=False)
-        self.state.record_backup_repository(
-            self.repository,
-            backend="restic",
-            repository_id=repository_id,
-            mountpoint=mountpoint,
-            filesystem=filesystem,
-        )
-        return repository_id
-
-    def initialize(self) -> str:
-        self._require_binary()
-        mountpoint, filesystem = self._validate_destination(create=True)
-        result = self.runner.run(
-            ["restic", "cat", "config"],
-            env=self.environment(),
-            inherit_environment=False,
-            check=False,
-            timeout=120,
-        )
-        if result.returncode != 0:
-            self.runner.run(
-                ["restic", "init"],
-                env=self.environment(),
-                inherit_environment=False,
-                timeout=120,
-            )
-        repository_id = self.repository_id()
-        self.state.record_backup_repository(
-            self.repository,
-            backend="restic",
-            repository_id=repository_id,
-            mountpoint=mountpoint,
-            filesystem=filesystem,
-        )
-        return repository_id
-
-    def backup(self, app_id: str, payload: Path, external_paths: list[Path]) -> str:
-        self.ensure_exists()
-        command = [
-            "restic",
-            "backup",
-            str(payload),
-            *[str(path) for path in external_paths],
-            "--tag",
-            f"homelab:{app_id}",
-            "--json",
-        ]
-        result = self.runner.run(
-            command,
-            env=self.environment(),
-            inherit_environment=False,
-            timeout=86400,
-        )
-        snapshot = ""
-        for line in result.stdout.splitlines():
-            try:
-                data = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if data.get("message_type") == "summary":
-                snapshot = str(data.get("snapshot_id", ""))
-        if not snapshot:
-            raise BackupError("Restic no devolvió el ID del snapshot")
-        return snapshot
-
-    def verify_snapshot(self, snapshot: str) -> None:
-        self.ensure_exists()
-        result = self.runner.run(
-            ["restic", "snapshots", snapshot, "--json"],
-            env=self.environment(),
-            inherit_environment=False,
-            check=False,
-            timeout=120,
-        )
-        if result.returncode != 0:
-            raise BackupError(f"No se pudo verificar el snapshot Restic {snapshot}")
-        try:
-            data = json.loads(result.stdout or "[]")
-        except json.JSONDecodeError as exc:
-            raise BackupError("Respuesta inválida al verificar el snapshot Restic") from exc
-        if not isinstance(data, list) or not data:
-            raise BackupError(f"El snapshot Restic {snapshot} no existe")
-
-    def restore(self, snapshot: str, target: Path) -> Path:
-        self.ensure_exists()
-        target.mkdir(parents=True, exist_ok=True)
-        self.runner.run(
-            ["restic", "restore", snapshot, "--target", str(target)],
-            env=self.environment(),
-            inherit_environment=False,
-            timeout=86400,
-        )
-        return target
-
-    def forget(self, app_id: str, keep_last: int) -> None:
-        self.ensure_exists()
-        self.runner.run(
-            ["restic", "forget", "--tag", f"homelab:{app_id}", "--keep-last", str(keep_last), "--prune"],
-            env=self.environment(),
-            inherit_environment=False,
-            timeout=86400,
-        )
-
-    def snapshots(self, app_id: str) -> list[dict[str, Any]]:
-        self.ensure_exists()
-        result = self.runner.run(
-            ["restic", "snapshots", "--tag", f"homelab:{app_id}", "--json"],
-            env=self.environment(),
-            inherit_environment=False,
-            timeout=120,
-        )
-        data = json.loads(result.stdout or "[]")
-        return data if isinstance(data, list) else []
-
-
 class BackupManager:
     def __init__(
         self,
         context: AppContext,
-        config: dict[str, Any],
+        config: JsonObject,
         catalog: Catalog,
         state: StateStore,
         hooks: HookExecutor,
@@ -422,17 +122,12 @@ class BackupManager:
 
     def _new_backup_transaction(self, app_id: str) -> _BackupTransaction:
         module = self.catalog.get(app_id)
-        if not module.backup.get("supported"):
+        if not module.backup.supported:
             raise BackupError(f"{app_id} no declara soporte de backup")
-        installed = self.state.application(app_id)
+        installed = self.state.installed_application(app_id)
         if not installed:
             raise BackupError(f"{app_id} no está instalado")
-        raw_storage_paths = installed.get("storage_paths", {})
-        storage_paths = (
-            {str(key): str(value) for key, value in raw_storage_paths.items()}
-            if isinstance(raw_storage_paths, dict)
-            else {}
-        )
+        storage_paths = dict(installed.storage_paths)
         backend = str(self.config["backup"]["backend"])
         backup_id = f"{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}-{uuid.uuid4().hex[:8]}"
         root_base = self.backup_root()
@@ -483,7 +178,7 @@ class BackupManager:
         self.hooks.run(
             transaction.app_id,
             "backup",
-            version=str(transaction.installed["version"]),
+            version=transaction.installed.version,
             app_dir=app_dir,
             storage_paths=transaction.storage_paths,
             timeout=86400,
@@ -501,7 +196,7 @@ class BackupManager:
             "schema_version": 3,
             "backup_id": transaction.backup_id,
             "application": transaction.app_id,
-            "application_version": str(transaction.installed["version"]),
+            "application_version": transaction.installed.version,
             "installer_version": (self.context.source_root / "VERSION")
             .read_text(encoding="utf-8")
             .strip(),
@@ -509,7 +204,7 @@ class BackupManager:
             "created_at": datetime.now().astimezone().isoformat(),
             "server": str(self.config["network"].get("server_ip", "")),
             "reason": reason,
-            "consistency": str(transaction.module.backup.get("consistency", "unknown")),
+            "consistency": transaction.module.backup.consistency,
             "backend": transaction.backend,
             "external_paths": {
                 label: str(path) for label, path in transaction.external
@@ -590,8 +285,8 @@ class BackupManager:
             transaction.app_id,
             transaction.backend,
             location,
-            str(transaction.installed["version"]),
-            str(transaction.module.backup.get("consistency", "unknown")),
+            transaction.installed.version,
+            transaction.module.backup.consistency,
             "succeeded",
             transaction.manifest,
             verified=True,
@@ -603,7 +298,7 @@ class BackupManager:
         }
 
     def _record_backup_failure(
-        self, transaction: _BackupTransaction, error: Exception
+        self, transaction: _BackupTransaction, error: BaseException
     ) -> None:
         shutil.rmtree(transaction.temp, ignore_errors=True)
         self.state.record_backup(
@@ -611,8 +306,8 @@ class BackupManager:
             transaction.app_id,
             transaction.backend,
             str(transaction.temp),
-            str(transaction.installed["version"]),
-            str(transaction.module.backup.get("consistency", "unknown")),
+            transaction.installed.version,
+            transaction.module.backup.consistency,
             "failed",
             {"error": str(error)},
             verified=False,
@@ -631,50 +326,13 @@ class BackupManager:
                 self._write_and_verify_manifest(transaction)
                 location = self._persist_backup(transaction, retention=retention)
                 return self._record_backup_success(transaction, location)
-            except Exception as error:
+            except BaseException as error:
                 self._record_backup_failure(transaction, error)
                 raise
 
-    @staticmethod
-    def _filesystem_retention(root: Path, keep: int) -> None:
-        """Elimina únicamente backups gestionados y nunca entradas ambiguas o simbólicas."""
-        if keep < 1:
-            raise BackupError("La retención debe conservar al menos un backup")
-        backups: list[tuple[datetime, Path]] = []
-        for item in root.iterdir():
-            if item.is_symlink() or not _BACKUP_ID_RE.fullmatch(item.name):
-                continue
-            try:
-                mode = item.lstat().st_mode
-            except FileNotFoundError:
-                continue
-            if not stat.S_ISDIR(mode):
-                continue
-            manifest = item / "manifest.json"
-            checksums = item / "SHA256SUMS"
-            if manifest.is_symlink() or checksums.is_symlink():
-                continue
-            if not manifest.is_file() or not checksums.is_file():
-                continue
-            try:
-                metadata = json.loads(manifest.read_text(encoding="utf-8"))
-                created_at = datetime.fromisoformat(str(metadata["created_at"]))
-                if created_at.tzinfo is None:
-                    created_at = created_at.replace(tzinfo=timezone.utc)
-            except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
-                continue
-            if metadata.get("backup_id") != item.name:
-                continue
-            backups.append((created_at, item))
-        ordered = [item for _created_at, item in sorted(backups, key=lambda entry: (entry[0], entry[1].name), reverse=True)]
-        for old in ordered[keep:]:
-            # Vuelve a comprobar que sigue siendo un hijo directo antes de borrar.
-            managed_child(old, root)
-            if old.parent.resolve(strict=True) != root.resolve(strict=True) or old.is_symlink():
-                raise BackupError(f"Backup inseguro durante la retención: {old}")
-            shutil.rmtree(old)
+    _filesystem_retention = staticmethod(prune_filesystem_backups)
 
-    def verify(self, source: Path) -> dict[str, Any]:
+    def verify(self, source: Path) -> JsonObject:
         source = source.expanduser()
         if source.is_symlink() or not source.is_dir():
             raise BackupError(f"Origen de backup inválido: {source}")
@@ -690,7 +348,7 @@ class BackupManager:
             raise BackupError("Manifiesto de backup inválido")
         if int(data.get("schema_version", 0)) not in {2, 3}:
             raise BackupError("Versión de manifiesto de backup no compatible")
-        return data
+        return cast(JsonObject, data)
 
     def materialize(self, source: str, target: Path) -> tuple[Path, Path | None]:
         if source.startswith("restic:"):

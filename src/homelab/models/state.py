@@ -3,9 +3,13 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
 from ..types import JsonObject
+
+BackupBackend = Literal["filesystem", "restic"]
+BackupConsistency = Literal["application", "filesystem", "crash-consistent"]
+BackupStatus = Literal["running", "succeeded", "failed"]
 
 
 def _decode_object(value: object) -> JsonObject:
@@ -129,11 +133,11 @@ class InstalledApplication:
 class BackupRecord:
     backup_id: str
     app_id: str
-    backend: str
+    backend: BackupBackend
     path: str
     version: str
-    consistency: str
-    status: str
+    consistency: BackupConsistency
+    status: BackupStatus
     created_at: str
     verified_at: str | None
     manifest: JsonObject
@@ -143,11 +147,11 @@ class BackupRecord:
         return cls(
             backup_id=str(value.get("backup_id", "")),
             app_id=str(value.get("app_id", "")),
-            backend=str(value.get("backend", "")),
+            backend=cast(BackupBackend, str(value.get("backend", ""))),
             path=str(value.get("path", "")),
             version=str(value.get("version", "")),
-            consistency=str(value.get("consistency", "")),
-            status=str(value.get("status", "")),
+            consistency=cast(BackupConsistency, str(value.get("consistency", ""))),
+            status=cast(BackupStatus, str(value.get("status", ""))),
             created_at=str(value.get("created_at", "")),
             verified_at=str(value["verified_at"]) if value.get("verified_at") else None,
             manifest=_decode_object(value.get("manifest_json", value.get("manifest", {}))),

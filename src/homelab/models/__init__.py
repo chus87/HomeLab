@@ -1,4 +1,20 @@
-from .application import ApplicationModule, ImageDefinition, ProxyDefinition, StorageResource, VersionManifest
+from .docker import DockerContainerState, DockerImageRecord
+from .application import (
+    AccessDefinition,
+    ApplicationModule,
+    BackupDefinition,
+    CapabilitiesDefinition,
+    CredentialFieldDefinition,
+    CredentialsDefinition,
+    HealthDefinition,
+    HostPortDefinition,
+    ImageDefinition,
+    ProxyDefinition,
+    RestoreDefinition,
+    SecurityDefinition,
+    StorageResource,
+    VersionManifest,
+)
 from .configuration import (
     AdminSettings,
     ApplicationSettings,
@@ -24,6 +40,15 @@ from .state import (
 
 __all__ = [
     "AdminSettings",
+    "SecurityDefinition",
+    "RestoreDefinition",
+    "HostPortDefinition",
+    "HealthDefinition",
+    "CredentialsDefinition",
+    "CredentialFieldDefinition",
+    "CapabilitiesDefinition",
+    "BackupDefinition",
+    "AccessDefinition",
     "BackupRecord",
     "InstalledApplication",
     "LockedImage",
@@ -31,6 +56,8 @@ __all__ = [
     "ManagedProxyHost",
     "NasState",
     "ResticRepositoryRecord",
+    "DockerContainerState",
+    "DockerImageRecord",
     "ApplicationModule",
     "ApplicationPlan",
     "ApplicationSettings",

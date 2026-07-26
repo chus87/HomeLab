@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any
 
 from ..catalog import Catalog
 from ..db import StateStore
-from ..errors import HealthcheckError
+from ..errors import HealthcheckError, HomelabError
+from ..types import JsonObject
 from ..services import DockerService
 from .hooks import HookExecutor
 
 
 class HealthChecker:
-    def __init__(self, catalog: Catalog, docker: DockerService, hooks: HookExecutor, state: StateStore, config: dict[str, Any]) -> None:
+    def __init__(self, catalog: Catalog, docker: DockerService, hooks: HookExecutor, state: StateStore, config: JsonObject) -> None:
         self.catalog = catalog
         self.docker = docker
         self.hooks = hooks
@@ -21,8 +21,8 @@ class HealthChecker:
 
     def wait(self, app_id: str, app_dir: Path, version: str, storage_paths: dict[str, str]) -> None:
         module = self.catalog.get(app_id)
-        strategy = str(module.health.get("strategy", "compose"))
-        timeout = int(module.health.get("timeout", 600))
+        strategy = module.health.strategy
+        timeout = module.health.timeout
         started = time.monotonic()
         attempts = 0
         detail = ""
@@ -38,7 +38,7 @@ class HealthChecker:
                     duration = int((time.monotonic() - started) * 1000)
                     self.state.record_health(app_id, strategy, "healthy", duration, attempts, detail)
                     return
-            except Exception as exc:
+            except (HomelabError, OSError) as exc:
                 detail = str(exc)
             time.sleep(5)
         duration = int((time.monotonic() - started) * 1000)

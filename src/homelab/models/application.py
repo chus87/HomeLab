@@ -23,6 +23,71 @@ class StorageResource:
 
 
 @dataclass(frozen=True, slots=True)
+class CapabilitiesDefinition:
+    proxy: bool
+    dns: bool
+    backup: bool
+    restore: bool
+    host_network: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SecurityDefinition:
+    no_new_privileges: bool
+    privileged: Literal["never", "optional", "required"]
+    capabilities: tuple[str, ...]
+    optional_features: tuple[str, ...]
+    notes: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HostPortDefinition:
+    protocol: Literal["tcp", "udp"]
+    port: int
+    scope: Literal["lan", "public"]
+
+
+@dataclass(frozen=True, slots=True)
+class BackupDefinition:
+    supported: bool
+    consistency: Literal["quiesced", "metadata-only", "unknown"]
+
+
+@dataclass(frozen=True, slots=True)
+class RestoreDefinition:
+    supported: bool
+    documentation: str
+
+
+@dataclass(frozen=True, slots=True)
+class HealthDefinition:
+    strategy: Literal["compose", "hook"]
+    timeout: int
+
+
+@dataclass(frozen=True, slots=True)
+class AccessDefinition:
+    protocol: str
+    direct_port: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class CredentialFieldDefinition:
+    label: str
+    source: Literal["secret", "config", "literal"]
+    key: str
+    default: str = ""
+    fallback_config: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class CredentialsDefinition:
+    mode: Literal["onboarding", "generated", "none"]
+    onboarding_note: str
+    fields: tuple[CredentialFieldDefinition, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ProxyDefinition:
     enabled: bool
     host: str = ""
@@ -54,17 +119,17 @@ class ApplicationModule:
     order: int
     required_dependencies: tuple[str, ...]
     optional_dependencies: tuple[str, ...]
-    capabilities: dict[str, bool]
-    security: JsonObject
+    capabilities: CapabilitiesDefinition
+    security: SecurityDefinition
     storage: tuple[StorageResource, ...]
-    host_ports: tuple[JsonObject, ...]
+    host_ports: tuple[HostPortDefinition, ...]
     proxy: ProxyDefinition
     dns_prefix: str
-    backup: JsonObject
-    restore: JsonObject
-    health: JsonObject
-    access: JsonObject
-    credentials: JsonObject
+    backup: BackupDefinition
+    restore: RestoreDefinition
+    health: HealthDefinition
+    access: AccessDefinition
+    credentials: CredentialsDefinition
     hooks: dict[str, Path]
     versions: "VersionManifest"
     module_dir: Path

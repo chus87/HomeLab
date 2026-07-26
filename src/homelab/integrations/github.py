@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import cast
 
+from ..atomic import atomic_write_text
 from ..errors import CommandError
 from ..types import JsonObject
 from .dto import GitHubRelease, require_object, require_object_list
@@ -61,7 +62,9 @@ class GitHubReleaseClient:
                     client.get_json(f"/repos/{repository}/releases?per_page=20", headers=headers),
                     context="Releases de GitHub",
                 )
-                release_data = next((item for item in releases if not bool(item.get("draft"))), None)
+                parsed = tuple(GitHubRelease.from_mapping(item) for item in releases)
+                release = next((item for item in parsed if not item.draft), None)
+                release_data = release.to_mapping() if release else None
             else:
                 release_data = client.get_json_object(
                     f"/repos/{repository}/releases/latest",
@@ -72,16 +75,19 @@ class GitHubReleaseClient:
         if release_data is None:
             raise CommandError(f"GitHub no devolvió releases para {repository}")
         release = GitHubRelease.from_mapping(release_data)
-        cache.write_text(
+        atomic_write_text(
+            cache,
             json.dumps(
-                {"cached_at": datetime.now(timezone.utc).isoformat(), "release": release.to_mapping()},
+                {
+                    "cached_at": datetime.now(timezone.utc).isoformat(),
+                    "release": release.to_mapping(),
+                },
                 ensure_ascii=False,
                 indent=2,
             )
             + "\n",
-            encoding="utf-8",
+            mode=0o600,
         )
-        os.chmod(cache, 0o600)
         return release
 
     def latest(self, repository: str, **kwargs: object) -> JsonObject:

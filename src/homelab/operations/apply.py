@@ -7,13 +7,14 @@ import tempfile
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
+from ..atomic import atomic_write_bytes
 from ..catalog import Catalog
 from ..context import AppContext
 from ..errors import ConflictError, DockerError, RollbackError
 from ..locks import file_lock
-from ..models import ApplicationPlan, ExecutionPlan
+from ..models import ApplicationPlan, ExecutionPlan, InstalledApplication
+from ..models.configuration import settings_from_json, settings_to_json
 from ..models.application import deployment_checksum
 from ..paths import ensure_not_symlink
 from ..planning.planner import compute_plan_preconditions
@@ -28,24 +29,22 @@ from ..ports import (
     OperationRepository,
 )
 from ..runner import CommandRunner
-from ..storage import StorageManager
+from ..service_factory import build_apply_services
+from ..types import JsonObject
 from ..versions import VersionLockStore, image_references
-from .backup import BackupManager
-from .health import HealthChecker
-from .hooks import HookExecutor
 
 @dataclass(slots=True)
 class _ApplyTransaction:
     operation_id: str
     plan: ApplicationPlan
-    installed: dict[str, Any] | None
-    config_snapshot: dict[str, Any]
-    lock_snapshot: dict[str, Any]
+    installed: InstalledApplication | None
+    config_snapshot: JsonObject
+    lock_snapshot: JsonObject
     secret_snapshot: tuple[Path, bytes | None]
     app_dir: Path
     app_dir_existed: bool
     project_snapshot: Path
-    safety_backup: dict[str, Any] | None = None
+    safety_backup: JsonObject | None = None
     deployment_started: bool = False
     storage_existence: dict[str, bool] = field(default_factory=dict)
     storage_paths: dict[str, str] = field(default_factory=dict)
@@ -70,7 +69,7 @@ class ApplicationExecutor:
         self,
         context: AppContext,
         config_store: ConfigurationRepository,
-        config: dict[str, Any],
+        config: JsonObject,
         catalog: Catalog,
         state: OperationRepository,
         version_lock: VersionLockStore,
@@ -100,28 +99,21 @@ class ApplicationExecutor:
         self._service_factory = service_factory or self._build_default_services
 
     def _build_default_services(
-        self, config: dict[str, Any]
+        self, config: JsonObject
     ) -> tuple[ApplyStorage, ApplyHooks, ApplyHealth, ApplyBackup]:
-        snapshot = deepcopy(config)
-        storage = StorageManager(self.context, deepcopy(snapshot), self.runner, self.logger)
-        hooks = HookExecutor(self.context, deepcopy(snapshot), self.catalog, self.runner, self.logger)
-        health = HealthChecker(self.catalog, self.docker, hooks, self.state, deepcopy(snapshot))
-        backup = BackupManager(
+        return build_apply_services(
             self.context,
-            deepcopy(snapshot),
+            settings_from_json(config),
             self.catalog,
             self.state,
-            hooks,
-            self.docker,
             self.runner,
-            storage,
+            self.docker,
             self.logger,
         )
-        return storage, hooks, health, backup
 
-    def _reload_services(self, config: dict[str, Any]) -> None:
+    def _reload_services(self, config: JsonObject) -> None:
         """Reconstruye conjuntamente los servicios ligados a configuración."""
-        snapshot = deepcopy(config)
+        snapshot = settings_to_json(settings_from_json(config))
         storage, hooks, health, backup = self._service_factory(snapshot)
         self.config = snapshot
         self.storage = storage
@@ -206,12 +198,12 @@ class ApplicationExecutor:
         self.state.set_application_enabled(app_id, False)
 
     def start(self, app_id: str) -> None:
-        installed = self.state.application(app_id)
+        installed = self.state.installed_application(app_id)
         if not installed:
             raise DockerError(f"{app_id} no está instalado")
         app_dir = Path(self.config["local_root"]) / app_id
         self.docker.compose(app_dir, ["up", "-d", "--remove-orphans"], timeout=1800)
-        self.health.wait(app_id, app_dir, installed["version"], installed["storage_paths"])
+        self.health.wait(app_id, app_dir, installed.version, dict(installed.storage_paths))
         self.state.set_application_enabled(app_id, True)
 
     def pull(self, app_id: str, version: str) -> None:
@@ -282,23 +274,7 @@ class ApplicationExecutor:
         if content is None:
             path.unlink(missing_ok=True)
             return
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-        temp = Path(temp_name)
-        try:
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(content)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(temp, 0o600)
-            os.replace(temp, path)
-            directory_fd = os.open(path.parent, os.O_DIRECTORY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-        finally:
-            temp.unlink(missing_ok=True)
+        atomic_write_bytes(path, content, mode=0o600)
 
     def _trusted_storage_path(self, path: Path) -> Path:
         candidate = path.absolute()
@@ -346,8 +322,8 @@ class ApplicationExecutor:
         if self.docker.project_running(app_dir):
             return
         for item in module.host_ports:
-            port = int(item.get("port", 0))
-            protocol = str(item.get("protocol", "tcp"))
+            port = item.port
+            protocol = item.protocol
             if not port:
                 continue
             sock_type = socket.SOCK_STREAM if protocol == "tcp" else socket.SOCK_DGRAM
@@ -371,7 +347,7 @@ class ApplicationExecutor:
         paths, uses_nas = self.storage.resolve_paths(app_id, self.catalog)
         self.storage.prepare_paths(app_id, self.catalog, paths)
 
-        def mutate(data: dict[str, Any]) -> dict[str, Any]:
+        def mutate(data: JsonObject) -> JsonObject:
             item = data.setdefault("apps", {}).setdefault(app_id, {"selected": True})
             item["selected"] = True
             item["version"] = version
@@ -393,15 +369,17 @@ class ApplicationExecutor:
     def _restore_control_plane(
         self,
         app_id: str,
-        config_snapshot: dict[str, Any],
-        lock_snapshot: dict[str, Any],
-        installed_snapshot: dict[str, Any] | None,
+        config_snapshot: JsonObject,
+        lock_snapshot: JsonObject,
+        installed_snapshot: InstalledApplication | None,
         secret_snapshot: tuple[Path, bytes | None],
     ) -> None:
         self.config_store.save(config_snapshot)
         self._reload_services(config_snapshot)
         self.version_lock.save(lock_snapshot)
-        self.state.restore_application(app_id, installed_snapshot)
+        self.state.restore_application(
+            app_id, installed_snapshot.to_mapping() if installed_snapshot else None
+        )
         self._restore_secret(*secret_snapshot)
 
     def _new_apply_transaction(self, operation_id: str, plan: ApplicationPlan) -> _ApplyTransaction:
@@ -410,7 +388,7 @@ class ApplicationExecutor:
         return _ApplyTransaction(
             operation_id=operation_id,
             plan=plan,
-            installed=deepcopy(self.state.application(app_id)),
+            installed=self.state.installed_application(app_id),
             config_snapshot=deepcopy(self.config),
             lock_snapshot=deepcopy(self.version_lock.data),
             secret_snapshot=self._secret_snapshot(app_id),
@@ -435,7 +413,7 @@ class ApplicationExecutor:
         if not (
             transaction.installed
             and plan.action in {"upgrade", "downgrade", "reconfigure"}
-            and module.backup.get("supported")
+            and module.backup.supported
         ):
             return
         self.state.step(transaction.operation_id, plan.app_id, "safety-backup", "running")

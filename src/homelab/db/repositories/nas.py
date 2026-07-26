@@ -5,13 +5,19 @@ import sqlite3
 from collections.abc import Callable, Sequence
 
 from ...models import NasState
-from ..unit_of_work import UnitOfWork
+from ..unit_of_work import TransactionManager, UnitOfWork
 
 
 class NasRepository:
-    def __init__(self, connection: sqlite3.Connection, clock: Callable[[], str]) -> None:
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        clock: Callable[[], str],
+        transactions: TransactionManager | None = None,
+    ) -> None:
         self.connection = connection
         self.clock = clock
+        self.transactions = transactions or TransactionManager.for_connection(connection)
 
     def get(self) -> NasState:
         row = self.connection.execute("SELECT * FROM nas_state WHERE singleton=1").fetchone()
@@ -21,7 +27,7 @@ class NasRepository:
         current = self.get()
         changed = current.available != available
         stamp = self.clock()
-        with UnitOfWork(self.connection) as uow:
+        with UnitOfWork(self.transactions) as uow:
             self.connection.execute(
                 "UPDATE nas_state SET available=?,checked_at=?,last_change=CASE WHEN ? THEN ? ELSE last_change END,"
                 "stopped_apps_json=? WHERE singleton=1",

@@ -5,10 +5,7 @@ import time
 from collections.abc import Mapping
 from typing import cast
 
-try:
-    import httpx
-except ImportError:  # pragma: no cover
-    httpx = None
+import httpx
 
 from ..errors import CommandError
 from ..logging import redact
@@ -18,8 +15,6 @@ from .dto import require_object, require_object_list
 
 class HttpClient:
     def __init__(self, *, base_url: str = "", timeout: float = 30.0, logger: object | None = None) -> None:
-        if httpx is None:
-            raise CommandError("Falta la dependencia Python httpx")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.logger = logger

@@ -30,24 +30,33 @@ def run_development_command(context: AppContext, command: str, args: argparse.Na
         if not template.is_dir():
             raise ValidationError(f"Plantilla desconocida: {args.template}")
         shutil.copytree(template, target)
-        command_line = [sys.executable, str(root / "tools/scaffold.py"), str(target), args.app_id]
-        options = (
-            ("name", args.name),
-            ("description", args.description),
-            ("category", args.category),
-            ("homepage", args.homepage),
-            ("image", args.image),
-            ("repository", args.repository),
-            ("provider", args.provider),
-            ("recommended", args.recommended),
-        )
-        for key, value in options:
-            if value is not None:
-                command_line += [f"--{key}", str(value)]
-        if args.port is not None:
-            command_line += ["--port", str(args.port)]
-        runner.run(command_line)
-        for hook in (target / "hooks").glob("*.sh"):
-            hook.chmod(0o755)
+        try:
+            command_line = [
+                sys.executable,
+                str(root / "tools/scaffold.py"),
+                str(target),
+                args.app_id,
+            ]
+            options = (
+                ("name", args.name),
+                ("description", args.description),
+                ("category", args.category),
+                ("homepage", args.homepage),
+                ("image", args.image),
+                ("repository", args.repository),
+                ("provider", args.provider),
+                ("recommended", args.recommended),
+            )
+            for key, value in options:
+                if value is not None:
+                    command_line += [f"--{key}", str(value)]
+            if args.port is not None:
+                command_line += ["--port", str(args.port)]
+            runner.run(command_line)
+            for hook in (target / "hooks").glob("*.sh"):
+                hook.chmod(0o755)
+        except BaseException:
+            shutil.rmtree(target, ignore_errors=True)
+            raise
         return 0
     raise ValidationError(f"Comando de desarrollo desconocido: {command}")

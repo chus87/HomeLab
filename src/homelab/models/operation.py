@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from ..types import JsonObject, ReadonlyJsonObject
 
@@ -22,7 +22,7 @@ StepStatus = Literal["running", "succeeded", "failed", "skipped"]
 class OperationRecord:
     operation_id: str
     command: str
-    status: str
+    status: OperationStatus
     started_at: str
     finished_at: str | None = None
     current_app: str | None = None
@@ -52,7 +52,7 @@ class OperationRecord:
         return cls(
             operation_id=str(value.get("operation_id", "")),
             command=str(value.get("command", "")),
-            status=str(value.get("status", "")),
+            status=cast(OperationStatus, str(value.get("status", ""))),
             started_at=str(value.get("started_at", "")),
             finished_at=str(value["finished_at"]) if value.get("finished_at") else None,
             current_app=str(value["current_app"]) if value.get("current_app") else None,
@@ -90,7 +90,7 @@ class OperationStep:
     operation_id: str
     app_id: str
     step: str
-    status: str
+    status: StepStatus
     detail: str
     started_at: str
     finished_at: str | None = None
@@ -101,7 +101,7 @@ class OperationStep:
             operation_id=str(value.get("operation_id", "")),
             app_id=str(value.get("app_id", "")),
             step=str(value.get("step", "")),
-            status=str(value.get("status", "")),
+            status=cast(StepStatus, str(value.get("status", ""))),
             detail=str(value.get("detail", "")),
             started_at=str(value.get("started_at", "")),
             finished_at=str(value["finished_at"]) if value.get("finished_at") else None,

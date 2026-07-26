@@ -18,6 +18,17 @@ dependencies = [
 [project.scripts]
 homelab-python = "homelab.cli:main"
 
+[project.optional-dependencies]
+quality = [
+  "bandit==1.9.4",
+  "mypy==2.3.0",
+  "mutmut==3.6.0",
+  "radon==6.0.1",
+  "ruff==0.15.22",
+  "vulture==2.16",
+  "xenon==0.9.3",
+]
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
@@ -40,6 +51,7 @@ exclude = ["compat/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
+pythonpath = [".", "src"]
 addopts = "-ra"
 
 [tool.coverage.run]
@@ -51,7 +63,7 @@ parallel = false
 show_missing = true
 skip_covered = true
 precision = 1
-fail_under = 70
+fail_under = 85
 exclude_also = [
   "if TYPE_CHECKING:",
   "raise NotImplementedError",
@@ -62,6 +74,15 @@ output = "coverage.json"
 
 [tool.coverage.xml]
 output = "coverage.xml"
+
+[tool.vulture]
+paths = ["src", "tools"]
+exclude = ["src/homelab/models/__init__.py", "src/homelab/use_cases/__init__.py"]
+min_confidence = 90
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+skips = ["B404"]
 
 [tool.mutmut]
 paths_to_mutate = [

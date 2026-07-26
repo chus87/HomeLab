@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Literal, cast
 
+from ..config_validation import validate_config
 from ..types import JsonObject, JsonValue
 
 AccessMode = Literal["public", "lan", "none"]
@@ -14,17 +15,45 @@ BackupBackend = Literal["filesystem", "restic"]
 Weekday = Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
-def _mapping(value: object) -> Mapping[str, object]:
-    return value if isinstance(value, Mapping) else {}
+def _mapping(value: object, *, field_name: str) -> Mapping[str, object]:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{field_name} debe ser un objeto")
+    if not all(isinstance(key, str) for key in value):
+        raise ValueError(f"{field_name} contiene una clave no textual")
+    return cast(Mapping[str, object], value)
 
 
-def _string_mapping(value: object) -> Mapping[str, str]:
-    return MappingProxyType({str(key): str(item) for key, item in _mapping(value).items()})
+def _text(value: object, *, field_name: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} debe ser texto")
+    return value
 
 
-def _enum(value: object, allowed: set[str], default: str) -> str:
-    text = str(value)
-    return text if text in allowed else default
+def _boolean(value: object, *, field_name: str) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError(f"{field_name} debe ser booleano")
+    return value
+
+
+def _integer(value: object, *, field_name: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ValueError(f"{field_name} debe ser un entero")
+    return value
+
+
+def _string_mapping(value: object, *, field_name: str) -> Mapping[str, str]:
+    mapping = _mapping(value, field_name=field_name)
+    if not all(isinstance(item, str) for item in mapping.values()):
+        raise ValueError(f"{field_name} debe contener únicamente texto")
+    return MappingProxyType(cast(dict[str, str], dict(mapping)))
+
+
+def _enum(value: object, allowed: set[str], *, field_name: str) -> str:
+    text = _text(value, field_name=field_name)
+    if text not in allowed:
+        options = ", ".join(sorted(allowed))
+        raise ValueError(f"{field_name} debe ser uno de: {options}")
+    return text
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +63,10 @@ class AdminSettings:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "AdminSettings":
-        return cls(user=str(value.get("user", "admin")), email=str(value.get("email", "")))
+        return cls(
+            user=_text(value.get("user", "admin"), field_name="admin.user"),
+            email=_text(value.get("email", ""), field_name="admin.email"),
+        )
 
     def to_mapping(self) -> JsonObject:
         return {"user": self.user, "email": self.email}
@@ -51,15 +83,19 @@ class StorageSettings:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "StorageSettings":
-        mode = _enum(value.get("mode", "auto"), {"auto", "local", "hybrid"}, "auto")
-        backend = _enum(value.get("active_backend", "unknown"), {"unknown", "local", "nas"}, "unknown")
+        mode = _enum(value.get("mode", "auto"), {"auto", "local", "hybrid"}, field_name="storage.mode")
+        backend = _enum(
+            value.get("active_backend", "unknown"),
+            {"unknown", "local", "nas"},
+            field_name="storage.active_backend",
+        )
         return cls(
             mode=cast(StorageMode, mode),
             active_backend=cast(StorageBackend, backend),
-            pinned=bool(value.get("pinned", False)),
-            nas_mount=str(value.get("nas_mount", "")),
-            nas_root=str(value.get("nas_root", "")),
-            backup_root=str(value.get("backup_root", "")),
+            pinned=_boolean(value.get("pinned", False), field_name="storage.pinned"),
+            nas_mount=_text(value.get("nas_mount", ""), field_name="storage.nas_mount"),
+            nas_root=_text(value.get("nas_root", ""), field_name="storage.nas_root"),
+            backup_root=_text(value.get("backup_root", ""), field_name="storage.backup_root"),
         )
 
     def to_mapping(self) -> JsonObject:
@@ -82,12 +118,22 @@ class BackupSettings:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "BackupSettings":
-        backend = _enum(value.get("backend", "filesystem"), {"filesystem", "restic"}, "filesystem")
+        backend = _enum(
+            value.get("backend", "filesystem"),
+            {"filesystem", "restic"},
+            field_name="backup.backend",
+        )
         return cls(
             backend=cast(BackupBackend, backend),
-            restic_repository=str(value.get("restic_repository", "")),
-            restic_password_file=str(value.get("restic_password_file", "")),
-            verify_after_backup=bool(value.get("verify_after_backup", True)),
+            restic_repository=_text(
+                value.get("restic_repository", ""), field_name="backup.restic_repository"
+            ),
+            restic_password_file=_text(
+                value.get("restic_password_file", ""), field_name="backup.restic_password_file"
+            ),
+            verify_after_backup=_boolean(
+                value.get("verify_after_backup", True), field_name="backup.verify_after_backup"
+            ),
         )
 
     def to_mapping(self) -> JsonObject:
@@ -109,10 +155,12 @@ class NetworkSettings:
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "NetworkSettings":
         return cls(
-            server_ip=str(value.get("server_ip", "")),
-            proxy_name=str(value.get("proxy_name", "proxy")),
-            proxy_subnet=str(value.get("proxy_subnet", "172.30.0.0/24")),
-            lan_subnet=str(value.get("lan_subnet", "")),
+            server_ip=_text(value.get("server_ip", ""), field_name="network.server_ip"),
+            proxy_name=_text(value.get("proxy_name", "proxy"), field_name="network.proxy_name"),
+            proxy_subnet=_text(
+                value.get("proxy_subnet", "172.30.0.0/24"), field_name="network.proxy_subnet"
+            ),
+            lan_subnet=_text(value.get("lan_subnet", ""), field_name="network.lan_subnet"),
         )
 
     def to_mapping(self) -> JsonObject:
@@ -131,7 +179,10 @@ class DuckDnsSettings:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "DuckDnsSettings":
-        return cls(base_domain=str(value.get("base_domain", "")), enabled=bool(value.get("enabled", False)))
+        return cls(
+            base_domain=_text(value.get("base_domain", ""), field_name="duckdns.base_domain"),
+            enabled=_boolean(value.get("enabled", False), field_name="duckdns.enabled"),
+        )
 
     def to_mapping(self) -> JsonObject:
         return {"base_domain": self.base_domain, "enabled": self.enabled}
@@ -149,16 +200,24 @@ class ScheduleSettings:
     def from_mapping(cls, value: Mapping[str, object]) -> "ScheduleSettings":
         valid_days = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
         raw_days = value.get("backup_days", ["Tue", "Fri"])
-        days = raw_days if isinstance(raw_days, list) else ["Tue", "Fri"]
-        normalized = tuple(cast(Weekday, str(day)) for day in days if str(day) in valid_days)
-        system_day = _enum(value.get("system_update_day", "Sun"), valid_days, "Sun")
+        if not isinstance(raw_days, list) or not all(isinstance(day, str) for day in raw_days):
+            raise ValueError("schedules.backup_days debe ser una lista de texto")
+        unknown_days = sorted(set(raw_days) - valid_days)
+        if unknown_days:
+            raise ValueError(f"schedules.backup_days contiene valores inválidos: {unknown_days}")
+        normalized = tuple(cast(Weekday, day) for day in raw_days)
+        system_day = _enum(
+            value.get("system_update_day", "Sun"), valid_days, field_name="schedules.system_update_day"
+        )
         retention = value.get("retention", 3)
         return cls(
             backup_days=normalized or ("Tue", "Fri"),
-            backup_time=str(value.get("backup_time", "03:00")),
+            backup_time=_text(value.get("backup_time", "03:00"), field_name="schedules.backup_time"),
             system_update_day=cast(Weekday, system_day),
-            system_update_time=str(value.get("system_update_time", "04:00")),
-            retention=int(retention) if isinstance(retention, int) and not isinstance(retention, bool) else 3,
+            system_update_time=_text(
+                value.get("system_update_time", "04:00"), field_name="schedules.system_update_time"
+            ),
+            retention=_integer(retention, field_name="schedules.retention"),
         )
 
     def to_mapping(self) -> JsonObject:
@@ -183,16 +242,22 @@ class ApplicationSettings:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "ApplicationSettings":
-        access = _enum(value.get("access", "none"), {"public", "lan", "none"}, "none")
+        access = _enum(
+            value.get("access", "none"), {"public", "lan", "none"}, field_name="apps.*.access"
+        )
         raw_features = value.get("features", [])
-        features = raw_features if isinstance(raw_features, list) else []
+        if not isinstance(raw_features, list) or not all(isinstance(item, str) for item in raw_features):
+            raise ValueError("apps.*.features debe ser una lista de texto")
+        features = raw_features
         return cls(
-            selected=bool(value.get("selected", False)),
-            version=str(value.get("version", "")),
-            domain=str(value.get("domain", "")),
+            selected=_boolean(value.get("selected", False), field_name="apps.*.selected"),
+            version=_text(value.get("version", ""), field_name="apps.*.version"),
+            domain=_text(value.get("domain", ""), field_name="apps.*.domain"),
             access=cast(AccessMode, access),
-            uses_nas=bool(value.get("uses_nas", False)),
-            storage_paths=_string_mapping(value.get("storage_paths", {})),
+            uses_nas=_boolean(value.get("uses_nas", False), field_name="apps.*.uses_nas"),
+            storage_paths=_string_mapping(
+                value.get("storage_paths", {}), field_name="apps.*.storage_paths"
+            ),
             features=tuple(sorted({str(item) for item in features})),
         )
 
@@ -241,28 +306,31 @@ class HomelabSettings:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, object]) -> "HomelabSettings":
-        raw_apps = _mapping(value.get("apps", {}))
+        raw_apps = _mapping(value.get("apps", {}), field_name="apps")
         applications = MappingProxyType(
             {
-                str(app_id): ApplicationSettings.from_mapping(_mapping(item))
+                app_id: ApplicationSettings.from_mapping(
+                    _mapping(item, field_name=f"apps.{app_id}")
+                )
                 for app_id, item in raw_apps.items()
-                if isinstance(item, Mapping)
             }
         )
         raw_migration = value.get("migration")
         return cls(
-            schema_version=int(value.get("schema_version", 0)),
-            user=str(value.get("user", "")),
-            timezone=str(value.get("timezone", "Europe/Madrid")),
-            local_root=str(value.get("local_root", "")),
-            admin=AdminSettings.from_mapping(_mapping(value.get("admin", {}))),
-            storage=StorageSettings.from_mapping(_mapping(value.get("storage", {}))),
-            backup=BackupSettings.from_mapping(_mapping(value.get("backup", {}))),
-            network=NetworkSettings.from_mapping(_mapping(value.get("network", {}))),
-            duckdns=DuckDnsSettings.from_mapping(_mapping(value.get("duckdns", {}))),
-            schedules=ScheduleSettings.from_mapping(_mapping(value.get("schedules", {}))),
+            schema_version=_integer(value.get("schema_version", 0), field_name="schema_version"),
+            user=_text(value.get("user", ""), field_name="user"),
+            timezone=_text(value.get("timezone", "Europe/Madrid"), field_name="timezone"),
+            local_root=_text(value.get("local_root", ""), field_name="local_root"),
+            admin=AdminSettings.from_mapping(_mapping(value.get("admin", {}), field_name="admin")),
+            storage=StorageSettings.from_mapping(_mapping(value.get("storage", {}), field_name="storage")),
+            backup=BackupSettings.from_mapping(_mapping(value.get("backup", {}), field_name="backup")),
+            network=NetworkSettings.from_mapping(_mapping(value.get("network", {}), field_name="network")),
+            duckdns=DuckDnsSettings.from_mapping(_mapping(value.get("duckdns", {}), field_name="duckdns")),
+            schedules=ScheduleSettings.from_mapping(
+                _mapping(value.get("schedules", {}), field_name="schedules")
+            ),
             applications=applications,
-            migration=MigrationSettings.from_mapping(_mapping(raw_migration)) if isinstance(raw_migration, Mapping) else None,
+            migration=MigrationSettings.from_mapping(_mapping(raw_migration, field_name="migration")) if isinstance(raw_migration, Mapping) else None,
         )
 
     def application(self, app_id: str) -> ApplicationSettings:
@@ -311,6 +379,8 @@ class HomelabSettings:
 
 
 def settings_from_json(value: JsonObject) -> HomelabSettings:
+    """Deserializa configuración actual después de validarla estrictamente."""
+    validate_config(value)
     return HomelabSettings.from_mapping(cast(Mapping[str, object], value))
 
 

@@ -15,7 +15,14 @@ from homelab.errors import CommandError, DockerError, HealthcheckError, MissingD
 from homelab.integrations.duckdns import DuckDnsClient
 from homelab.integrations.http import HttpClient
 from homelab.integrations.pihole import DnsRecord, PiHoleClient
-from homelab.models import ApplicationPlan, ExecutionPlan, OperationRecord, OperationStep
+from homelab.models import (
+    ApplicationPlan,
+    ExecutionPlan,
+    InstalledApplication,
+    NasState,
+    OperationRecord,
+    OperationStep,
+)
 from homelab.operations.health import HealthChecker
 from homelab.operations.hooks import HookExecutor
 from homelab.operations.nas_watch import NasWatcher
@@ -348,14 +355,25 @@ def test_secret_store_atomic_values_and_newline_rejection(tmp_path: Path, monkey
 class _NasState:
     def __init__(self) -> None:
         self.metadata: dict[str, str] = {}
-        self.current = {"available": True, "stopped_apps": []}
-        self.installed = {
-            "demo": {"enabled": True, "uses_nas": True, "version": "1", "storage_paths": {}}
-        }
+        self.current = NasState(True, None, None, ())
+        self.installed = (
+            InstalledApplication(
+                app_id="demo",
+                version="1",
+                enabled=True,
+                uses_nas=True,
+                module_schema=1,
+                module_checksum="checksum",
+                storage_paths={},
+                image_lock=(),
+                installed_at=None,
+                updated_at=None,
+            ),
+        )
         self.updates: list[tuple[bool, list[str], str]] = []
 
-    def nas(self) -> dict[str, Any]:
-        return dict(self.current)
+    def nas_record(self) -> NasState:
+        return self.current
 
     def get_metadata(self, key: str, default: str = "") -> str:
         return self.metadata.get(key, default)
@@ -363,11 +381,11 @@ class _NasState:
     def set_metadata(self, key: str, value: str) -> None:
         self.metadata[key] = value
 
-    def applications(self) -> dict[str, dict[str, Any]]:
+    def installed_applications(self) -> tuple[InstalledApplication, ...]:
         return self.installed
 
     def update_nas(self, available: bool, stopped: list[str], detail: str) -> None:
-        self.current = {"available": available, "stopped_apps": stopped}
+        self.current = NasState(available, None, None, tuple(stopped))
         self.updates.append((available, stopped, detail))
 
 

@@ -1,25 +1,28 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
-from .models.operation import OperationRecord, OperationStep
+from .catalog import Catalog
+from .models import BackupRecord, InstalledApplication
+from .models.operation import OperationRecord, OperationStatus, OperationStep, StepStatus
+from .runner import CommandResult
 from .types import JsonObject
 
 
 class PlanStateRepository(Protocol):
-    def applications(self) -> dict[str, JsonObject]: ...
+    def installed_application(self, app_id: str) -> InstalledApplication | None: ...
+
+    def installed_applications(self) -> tuple[InstalledApplication, ...]: ...
 
 
 class OperationRepository(PlanStateRepository, Protocol):
-    def application(self, app_id: str) -> JsonObject | None: ...
-
     def begin_operation(
         self,
         command: str,
         *,
-        plan: JsonObject | None = None,
+        plan: Mapping[str, object] | None = None,
         parent_operation_id: str | None = None,
         retry_of: str | None = None,
     ) -> str: ...
@@ -31,14 +34,14 @@ class OperationRepository(PlanStateRepository, Protocol):
         operation_id: str,
         app_id: str,
         step: str,
-        status: str,
+        status: StepStatus,
         detail: str = "",
     ) -> None: ...
 
     def finish_operation(
         self,
         operation_id: str,
-        status: str,
+        status: OperationStatus,
         *,
         error_type: str | None = None,
         error_message: str | None = None,
@@ -56,11 +59,11 @@ class OperationRepository(PlanStateRepository, Protocol):
         uses_nas: bool,
         module_schema: int,
         module_checksum: str,
-        storage_paths: dict[str, str],
+        storage_paths: Mapping[str, str],
         image_lock: list[JsonObject],
     ) -> None: ...
 
-    def restore_application(self, app_id: str, snapshot: JsonObject | None) -> None: ...
+    def restore_application(self, app_id: str, snapshot: Mapping[str, object] | None) -> None: ...
 
 
 class OperationHistoryRepository(OperationRepository, Protocol):
@@ -74,7 +77,7 @@ class OperationHistoryRepository(OperationRepository, Protocol):
 
     def operation_step_detail(self, operation_id: str, app_id: str, step: str) -> str | None: ...
 
-    def backup(self, backup_id: str) -> JsonObject | None: ...
+    def backup_record(self, backup_id: str) -> BackupRecord | None: ...
 
     def resumable_operation_record(self, command: str = "apply") -> OperationRecord | None: ...
 
@@ -97,9 +100,9 @@ class ContainerRuntime(Protocol):
 
     def ensure_network(self, name: str, subnet: str) -> None: ...
 
-    def compose(self, app_dir: Path, args: Sequence[str], **kwargs: Any) -> Any: ...
+    def compose(self, app_dir: Path, args: Sequence[str], **kwargs: object) -> CommandResult: ...
 
-    def compose_unlocked(self, app_dir: Path, args: Sequence[str], **kwargs: Any) -> Any: ...
+    def compose_unlocked(self, app_dir: Path, args: Sequence[str], **kwargs: object) -> CommandResult: ...
 
     def project_running(self, app_dir: Path) -> bool: ...
 
@@ -109,9 +112,9 @@ class ContainerRuntime(Protocol):
 
 
 class ApplyStorage(Protocol):
-    def resolve_paths(self, app_id: str, catalog: Any) -> tuple[dict[str, str], bool]: ...
+    def resolve_paths(self, app_id: str, catalog: Catalog) -> tuple[dict[str, str], bool]: ...
 
-    def prepare_paths(self, app_id: str, catalog: Any, paths: dict[str, str]) -> None: ...
+    def prepare_paths(self, app_id: str, catalog: Catalog, paths: dict[str, str]) -> None: ...
 
 
 class ApplyHooks(Protocol):
@@ -124,7 +127,11 @@ class ApplyHooks(Protocol):
         app_dir: Path,
         storage_paths: dict[str, str],
         timeout: float = 1800,
-        **context_paths: Any,
+        backup_tmp: Path | None = None,
+        restore_source: Path | None = None,
+        restore_snapshot_root: Path | None = None,
+        backup_external_file: Path | None = None,
+        config_override: JsonObject | None = None,
     ) -> None: ...
 
 
@@ -141,7 +148,7 @@ class ApplyBackup(Protocol):
         retention: bool = True,
     ) -> JsonObject: ...
 
-    def materialize(self, app_id: str, source: str) -> tuple[Path, Path]: ...
+    def materialize(self, source: str, target: Path) -> tuple[Path, Path | None]: ...
 
 
 ApplyServiceFactory = Callable[

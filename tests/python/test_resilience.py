@@ -20,7 +20,12 @@ from homelab.db import StateStore
 from homelab.errors import BackupError, CommandError, NasUnavailableError, RestoreError, RollbackError
 from homelab.integrations.http import HttpClient
 from homelab.logging import configure_logging, redact
-from homelab.models import ApplicationPlan
+from homelab.models import (
+    ApplicationPlan,
+    BackupDefinition,
+    InstalledApplication,
+    RestoreDefinition,
+)
 from homelab.operations.apply import ApplicationExecutor
 from homelab.operations.backup import BackupManager, write_checksums
 from homelab.operations.restore import RestoreManager
@@ -34,19 +39,23 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class MemoryState:
     def __init__(self, app_id: str, version: str, storage_paths: dict[str, str]) -> None:
-        self.installed = {
-            "app_id": app_id,
-            "version": version,
-            "enabled": True,
-            "uses_nas": False,
-            "storage_paths": deepcopy(storage_paths),
-            "image_lock": [],
-        }
+        self.installed = InstalledApplication(
+            app_id=app_id,
+            version=version,
+            enabled=True,
+            uses_nas=False,
+            module_schema=1,
+            module_checksum="test-checksum",
+            storage_paths=deepcopy(storage_paths),
+            image_lock=(),
+            installed_at=None,
+            updated_at=None,
+        )
         self.backups: list[dict[str, Any]] = []
         self.restores: list[dict[str, Any]] = []
 
-    def application(self, app_id: str) -> dict[str, Any] | None:
-        return deepcopy(self.installed) if app_id == self.installed["app_id"] else None
+    def installed_application(self, app_id: str) -> InstalledApplication | None:
+        return self.installed if app_id == self.installed.app_id else None
 
     def record_backup(
         self,
@@ -97,10 +106,10 @@ class MemoryState:
         item = next(entry for entry in self.restores if entry["restore_id"] == restore_id)
         item.update(status=status, detail=detail, rollback_status=rollback_status)
 
-    def backup_repository(self, _repository: str) -> None:
+    def restic_repository_record(self, _repository: str) -> None:
         return None
 
-    def record_backup_repository(self, *_args, **_kwargs) -> None:
+    def record_backup_repository(self, *_args: object, **_kwargs: object) -> None:
         pass
 
 
@@ -184,8 +193,8 @@ def build_backup_stack(
         id=app_id,
         module_dir=module_dir,
         checksum="module-checksum",
-        backup={"supported": True, "consistency": "application-consistent"},
-        restore={"supported": True},
+        backup=BackupDefinition(True, "quiesced"),
+        restore=RestoreDefinition(True, ""),
     )
     catalog = FakeCatalog(module)
     config = default_config(context.paths.user, context.paths.home)

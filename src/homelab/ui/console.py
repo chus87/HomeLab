@@ -2,20 +2,16 @@ from __future__ import annotations
 
 import json
 import sys
-from typing import Any, Iterable
+from collections.abc import Iterable
 
-try:
-    from rich.console import Console
-    from rich.table import Table
-except ImportError:  # pragma: no cover
-    Console = None
-    Table = None
+from rich.console import Console
+from rich.table import Table
 
 
 class Ui:
     def __init__(self, *, json_output: bool = False) -> None:
         self.json_output = json_output
-        self.console = Console() if Console is not None and not json_output else None
+        self.console = Console() if not json_output else None
 
     def print(self, message: str = "") -> None:
         if self.console:
@@ -44,9 +40,9 @@ class Ui:
     def header(self, title: str) -> None:
         self.print(f"\n[bold]{title}[/bold]" if self.console else f"\n{title}\n{'=' * len(title)}")
 
-    def table(self, columns: list[str], rows: Iterable[Iterable[Any]]) -> None:
+    def table(self, columns: list[str], rows: Iterable[Iterable[object]]) -> None:
         rows_list = [[str(value) for value in row] for row in rows]
-        if self.console and Table is not None:
+        if self.console:
             table = Table(show_header=True, header_style="bold")
             for column in columns:
                 table.add_column(column)
@@ -63,5 +59,5 @@ class Ui:
         for row in rows_list:
             print("  ".join(value.ljust(widths[index]) for index, value in enumerate(row)))
 
-    def json(self, data: Any) -> None:
+    def json(self, data: object) -> None:
         print(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True))

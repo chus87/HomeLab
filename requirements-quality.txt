@@ -1,0 +1,8 @@
+# Herramientas de análisis estático y mutación. Versiones directas fijadas.
+bandit==1.9.4
+mypy==2.3.0
+mutmut==3.6.0
+radon==6.0.1
+ruff==0.15.22
+vulture==2.16
+xenon==0.9.3

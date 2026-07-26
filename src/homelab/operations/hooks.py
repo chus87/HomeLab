@@ -3,16 +3,16 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Any
 
 from ..catalog import Catalog
 from ..context import AppContext
 from ..errors import CommandError, ValidationError
 from ..runner import CommandRunner
+from ..types import JsonObject
 
 
 class HookExecutor:
-    def __init__(self, context: AppContext, config: dict[str, Any], catalog: Catalog, runner: CommandRunner, logger=None) -> None:
+    def __init__(self, context: AppContext, config: JsonObject, catalog: Catalog, runner: CommandRunner, logger=None) -> None:
         self.context = context
         self.config = config
         self.catalog = catalog
@@ -30,13 +30,13 @@ class HookExecutor:
         restore_source: Path | None = None,
         restore_snapshot_root: Path | None = None,
         backup_external_file: Path | None = None,
-        config_override: dict[str, Any] | None = None,
+        config_override: JsonObject | None = None,
     ) -> dict[str, str]:
         config = config_override if config_override is not None else self.config
         module = self.catalog.get(app_id)
         app_config = config.get("apps", {}).get(app_id, {})
         features = app_config.get("features", [])
-        supported_features = set(module.security.get("optional_features", []))
+        supported_features = set(module.security.optional_features)
         unknown_features = set(features) - supported_features
         if unknown_features:
             raise ValidationError(
@@ -89,7 +89,11 @@ class HookExecutor:
         app_dir: Path,
         storage_paths: dict[str, str],
         timeout: float = 1800,
-        **context_paths,
+        backup_tmp: Path | None = None,
+        restore_source: Path | None = None,
+        restore_snapshot_root: Path | None = None,
+        backup_external_file: Path | None = None,
+        config_override: JsonObject | None = None,
     ) -> None:
         path = self.catalog.get(app_id).hooks.get(hook)
         if path is None:
@@ -99,7 +103,11 @@ class HookExecutor:
             version=version,
             app_dir=app_dir,
             storage_paths=storage_paths,
-            **context_paths,
+            backup_tmp=backup_tmp,
+            restore_source=restore_source,
+            restore_snapshot_root=restore_snapshot_root,
+            backup_external_file=backup_external_file,
+            config_override=config_override,
         )
         for attempt in range(1, 4):
             result = self.runner.run(

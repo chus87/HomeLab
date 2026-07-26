@@ -2,19 +2,19 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import cast
 
+from .atomic import atomic_write_json
 from .config_migrations import CURRENT_CONFIG_SCHEMA, migrate_config as run_migrations
 from .config_validation import validate_config
 from .errors import ConfigurationError
 from .locks import file_lock
 from .models.configuration import HomelabSettings, settings_from_json, settings_to_json
 from .paths import ensure_not_symlink
-from .types import JsonObject, JsonValue
+from .types import JsonObject
 
 CONFIG_SCHEMA_VERSION = CURRENT_CONFIG_SCHEMA
 ConfigMutator = Callable[[JsonObject], JsonObject]
@@ -67,28 +67,6 @@ def _json_object(value: object, *, label: str) -> JsonObject:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         raise ConfigurationError(f"{label} debe contener un objeto")
     return cast(JsonObject, value)
-
-
-def atomic_write_json(path: Path, data: Mapping[str, JsonValue], mode: int = 0o600) -> None:
-    ensure_not_symlink(path, label="fichero gestionado")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temp, mode)
-        os.replace(temp, path)
-        directory_fd = os.open(path.parent, os.O_DIRECTORY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
-    finally:
-        temp.unlink(missing_ok=True)
 
 
 class ConfigStore:
@@ -147,14 +125,11 @@ class ConfigStore:
             return deepcopy(updated)
 
     def update_settings(self, mutator: Callable[[HomelabSettings], HomelabSettings]) -> HomelabSettings:
-        result: HomelabSettings | None = None
-
-        def update_raw(data: JsonObject) -> JsonObject:
-            nonlocal result
-            result = mutator(settings_from_json(data))
-            return settings_to_json(result)
-
-        self.update(update_raw)
-        if result is None:  # pragma: no cover - salvaguarda defensiva
-            raise RuntimeError("La actualización tipada no produjo configuración")
-        return result
+        with file_lock(self.lock_path):
+            current = migrate_config(self._read_unlocked(), self.user, self.home)
+            updated = mutator(settings_from_json(current))
+            serialized = settings_to_json(updated)
+            validate_config(serialized)
+            atomic_write_json(self.path, serialized)
+            self.data = deepcopy(serialized)
+            return updated

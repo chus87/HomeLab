@@ -5,13 +5,13 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from .catalog import Catalog
 from .context import AppContext
 from .errors import ConfigurationError, NasUnavailableError
 from .paths import managed_child
 from .runner import CommandRunner
+from .types import JsonObject
 
 NETWORK_TYPES = {"nfs", "nfs4", "cifs", "smb3"}
 MIN_BACKUP_FREE_BYTES = 256 * 1024 * 1024
@@ -26,7 +26,15 @@ class NasStatus:
 
 
 class StorageManager:
-    def __init__(self, context: AppContext, config: dict[str, Any], runner: CommandRunner, logger=None) -> None:
+    @staticmethod
+    def _is_within(path: Path, root: Path) -> bool:
+        try:
+            path.resolve(strict=False).relative_to(root.resolve(strict=False))
+        except ValueError:
+            return False
+        return True
+
+    def __init__(self, context: AppContext, config: JsonObject, runner: CommandRunner, logger=None) -> None:
         self.context = context
         self.config = config
         self.runner = runner
@@ -95,9 +103,10 @@ class StorageManager:
         status = self.nas_status()
         if not status.available or status.mountpoint is None:
             raise NasUnavailableError(status.detail)
-        nas_root = Path(self.config["storage"].get("nas_root", "")).expanduser()
-        if not str(nas_root):
+        nas_root_raw = str(self.config["storage"].get("nas_root", "")).strip()
+        if not nas_root_raw:
             raise NasUnavailableError("No hay raíz NAS configurada")
+        nas_root = Path(nas_root_raw).expanduser()
         resolved = managed_child(path, nas_root)
         mount, filesystem = self._find_mount(nas_root)
         if mount is None or mount.resolve(strict=False) != status.mountpoint.resolve(strict=False):
@@ -128,11 +137,7 @@ class StorageManager:
         nas_root_raw = str(self.config["storage"].get("nas_root", ""))
         if nas_root_raw:
             nas_root = Path(nas_root_raw).expanduser()
-            try:
-                root.resolve(strict=False).relative_to(nas_root.resolve(strict=False))
-            except ValueError:
-                pass
-            else:
+            if self._is_within(root, nas_root):
                 return self.require_nas_path(
                     root,
                     require_write=require_write,
@@ -143,7 +148,6 @@ class StorageManager:
             raise ConfigurationError(f"Se rechaza un enlace simbólico como raíz de backup: {root}")
         return None
 
-
     def validate_installed_paths(self, paths: dict[str, str], *, require_write: bool = False) -> None:
         """Comprueba que las rutas instaladas siguen en su backend fijado."""
         local_root = Path(self.config["local_root"]).expanduser()
@@ -151,21 +155,16 @@ class StorageManager:
         nas_root = Path(nas_root_raw).expanduser() if nas_root_raw else None
         for resource_id, raw_path in paths.items():
             path = Path(raw_path).expanduser()
-            if nas_root:
-                try:
-                    path.resolve(strict=False).relative_to(nas_root.resolve(strict=False))
-                except ValueError:
-                    pass
-                else:
-                    self.require_nas_path(path, require_write=require_write)
-                    continue
+            if nas_root and self._is_within(path, nas_root):
+                self.require_nas_path(path, require_write=require_write)
+                continue
             managed_child(path, local_root)
             if path.is_symlink():
                 raise ConfigurationError(f"{resource_id}: se rechaza una ruta persistente simbólica: {path}")
             if not path.exists() or not path.is_dir():
                 raise ConfigurationError(f"{resource_id}: no existe el directorio persistente {path}")
 
-    def configure_automatic(self, storage_override: dict[str, Any] | None = None) -> dict[str, Any]:
+    def configure_automatic(self, storage_override: JsonObject | None = None) -> JsonObject:
         storage = dict(storage_override if storage_override is not None else self.config["storage"])
         if storage.get("pinned"):
             return storage
@@ -196,7 +195,10 @@ class StorageManager:
         if saved:
             paths = {str(key): str(value) for key, value in saved.items()}
             nas_root = str(self.config["storage"].get("nas_root", ""))
-            return paths, bool(nas_root and any(path.startswith(nas_root + "/") for path in paths.values()))
+            return paths, bool(
+                nas_root
+                and any(self._is_within(Path(path), Path(nas_root)) for path in paths.values())
+            )
         local_root = Path(self.config["local_root"])
         storage = self.config["storage"]
         backend = storage.get("active_backend", "local")
@@ -219,7 +221,7 @@ class StorageManager:
         nas_root = Path(nas_root_raw) if nas_root_raw else None
         for resource in module.storage:
             path = Path(paths[resource.id])
-            if nas_root and str(path).startswith(str(nas_root) + os.sep):
+            if nas_root and self._is_within(path, nas_root):
                 managed_child(path, nas_root)
                 self.require_nas_path(path)
             else:

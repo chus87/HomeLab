@@ -36,7 +36,13 @@ from homelab.integrations.npm import NpmClient, ProxyHostRequest
 from homelab.operations.history import OperationCoordinator
 from homelab.paths import calling_user, ensure_not_symlink, managed_child
 from homelab.use_cases.plan import load_saved_plan
-from homelab.models import ApplicationPlan, ApplicationSettings, HomelabSettings
+from homelab.models import (
+    ApplicationPlan,
+    ApplicationSettings,
+    BackupRecord,
+    HomelabSettings,
+    InstalledApplication,
+)
 from homelab.types import JsonObject
 
 FIXTURES = Path(__file__).parent / "fixtures" / "config_migrations"
@@ -119,22 +125,26 @@ def test_settings_are_immutable_and_round_trip(tmp_path: Path) -> None:
     assert settings.application("demo").version == "1.2.3"
 
 
-def test_settings_normalize_malformed_optional_values(tmp_path: Path) -> None:
-    raw = default_config("chus", tmp_path)
-    raw["storage"] = {"mode": "invalid", "active_backend": "invalid", "pinned": 1}
-    raw["backup"] = {"backend": "invalid"}
-    raw["schedules"] = {"backup_days": "bad", "system_update_day": "bad", "retention": True}
-    raw["apps"] = {"demo": {"access": "invalid", "features": "bad", "storage_paths": []}}
-    settings = HomelabSettings.from_mapping(raw)
-
-    assert settings.storage.mode == "auto"
-    assert settings.storage.active_backend == "unknown"
-    assert settings.backup.backend == "filesystem"
-    assert settings.schedules.backup_days == ("Tue", "Fri")
-    assert settings.schedules.system_update_day == "Sun"
-    assert settings.schedules.retention == 3
-    assert settings.application("demo").access == "none"
-    assert settings.application("demo").features == ()
+def test_settings_reject_malformed_values_instead_of_coercing_them(tmp_path: Path) -> None:
+    invalid_cases = [
+        ("storage.mode", {"storage": {"mode": "invalid"}}),
+        ("storage.pinned", {"storage": {"pinned": 1}}),
+        ("backup.backend", {"backup": {"backend": "invalid"}}),
+        ("schedules.backup_days", {"schedules": {"backup_days": "bad"}}),
+        ("schedules.system_update_day", {"schedules": {"system_update_day": "bad"}}),
+        ("schedules.retention", {"schedules": {"retention": True}}),
+        ("apps.*.access", {"apps": {"demo": {"access": "invalid"}}}),
+        ("apps.*.features", {"apps": {"demo": {"features": "bad"}}}),
+        ("apps.*.storage_paths", {"apps": {"demo": {"storage_paths": []}}}),
+    ]
+    for message, sections in invalid_cases:
+        raw = default_config("chus", tmp_path)
+        for section, value in sections.items():
+            current = cast(dict[str, object], raw.get(section, {}))
+            current.update(cast(dict[str, object], value))
+            raw[section] = cast(JsonObject, current)
+        with pytest.raises(ValueError, match=message.replace("*", r"\*")):
+            HomelabSettings.from_mapping(raw)
 
 
 def _mutated_config(tmp_path: Path, path: tuple[str, ...], value: object) -> JsonObject:
@@ -491,9 +501,24 @@ def test_historical_rollback_preserves_primary_and_compensation_errors(
         def apply_one(self, _operation_id: str, _item: ApplicationPlan) -> None:
             raise primary
 
+    installed = InstalledApplication(
+        app_id="demo",
+        version="2.0",
+        enabled=True,
+        uses_nas=False,
+        module_schema=1,
+        module_checksum="checksum",
+        storage_paths={},
+        image_lock=(),
+        installed_at=None,
+        updated_at=None,
+    )
     service = OperationCoordinator(
         catalog=cast(Any, object()),
-        state=cast(Any, SimpleNamespace(application=lambda _app_id: {"version": "2.0"})),
+        state=cast(
+            Any,
+            SimpleNamespace(installed_application=lambda _app_id: installed),
+        ),
         version_lock=cast(Any, object()),
         config_store=cast(Any, object()),
         config_provider=lambda: {"apps": {"demo": {"version": "2.0"}}},
@@ -519,8 +544,20 @@ def test_historical_rollback_preserves_primary_and_compensation_errors(
         storage=(),
         domain=None,
     )
+    backup = BackupRecord(
+        backup_id="backup-1",
+        app_id="demo",
+        backend="filesystem",
+        path="/backup",
+        version="1.0",
+        consistency="application",
+        status="succeeded",
+        created_at="2026-01-01T00:00:00+00:00",
+        verified_at=None,
+        manifest={},
+    )
     with pytest.raises(RollbackError) as captured:
-        service._rollback_version("op-rollback", item, {"path": "/backup"})
+        service._rollback_version("op-rollback", item, backup)
     assert captured.value.primary_error is primary
     assert captured.value.rollback_error is compensation
     assert calls == [("demo", "1.0"), ("demo", "2.0")]

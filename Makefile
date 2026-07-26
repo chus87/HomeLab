@@ -1,20 +1,27 @@
 SHELL := /bin/bash
 export PYTHONDONTWRITEBYTECODE := 1
 
-.PHONY: help syntax lint verify-locks sbom supply-chain reproducible test-unit test-coverage test-resilience test-modules test-integration validate test docs package verify clean
+QUALITY_TOOLS := shellcheck ruff mypy yamllint vulture bandit radon xenon
+
+.PHONY: help syntax quality-tools lint lint-available verify-locks sbom supply-chain reproducible test-unit test-coverage test-resilience test-modules test-integration validate validate-local test docs package verify clean mutation
 
 help:
-	@printf '%s\n' 'make syntax | lint | verify-locks | sbom | supply-chain | reproducible | test-unit | test-coverage | test-resilience | test-modules | test-integration | validate | docs | package | clean'
+	@printf '%s\n' 'make syntax | lint | lint-available | verify-locks | sbom | supply-chain | reproducible | test-unit | test-coverage | test-resilience | test-modules | test-integration | validate | validate-local | mutation | docs | package | clean'
 
 syntax:
-	find . -type f -name '*.sh' -not -path './dist/*' -print0 | xargs -0 -n1 bash -n
+	find . -type f -name '*.sh' -not -path './dist/*' -print0 | xargs -0 -r -n1 bash -n
 	bash -n homelab
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONPYCACHEPREFIX="$$tmp" PYTHONPATH=src:. python3 -m compileall -q src tools tests/python
 	PYTHONPATH=src:. python3 tools/validate.py
+	PYTHONPATH=src:. python3 tools/static_quality.py
 	python3 tools/check_docs.py
-	python3 tools/check_repository.py
+	python3 tools/check_repository.py --ignore-runtime-artifacts
 	python3 tools/verify_dependency_lock.py
 	python3 tools/check_action_pins.py
+
+quality-tools:
+	@missing=(); for tool in $(QUALITY_TOOLS); do command -v "$$tool" >/dev/null || missing+=("$$tool"); done; \
+	if ((${#missing[@]})); then printf 'FALTAN herramientas obligatorias: %s\n' "$${missing[*]}" >&2; printf '%s\n' 'Instala las dependencias de calidad con: python -m pip install -r requirements-quality.txt' >&2; exit 1; fi
 
 verify-locks:
 	python3 tools/verify_dependency_lock.py
@@ -29,18 +36,38 @@ supply-chain: sbom
 reproducible: supply-chain
 	python3 tools/check_reproducible.py
 
-lint: syntax
-	@if command -v shellcheck >/dev/null; then find . -type f -name '*.sh' -not -path './dist/*' -print0 | xargs -0 shellcheck --severity=warning -x; else echo 'AVISO: shellcheck no está instalado'; fi
-	@if command -v ruff >/dev/null; then ruff check src tools tests/python; else echo 'AVISO: ruff no está instalado'; fi
-	@if command -v mypy >/dev/null; then mypy src/homelab; else echo 'AVISO: mypy no está instalado'; fi
-	@if command -v yamllint >/dev/null; then yamllint -c .yamllint .github apps templates; else echo 'AVISO: yamllint no está instalado'; fi
+lint: syntax quality-tools
+	find . -type f -name '*.sh' -not -path './dist/*' -print0 | xargs -0 -r shellcheck --severity=warning -x
+	ruff check src tools tests/python
+	ruff format --check src tools tests/python
+	mypy src/homelab
+	yamllint -c .yamllint .github apps templates
+	vulture src tools --min-confidence 90
+	bandit -q -r src/homelab -x tests
+	radon cc src/homelab -s -a
+	xenon --max-absolute B --max-modules B --max-average A src/homelab
+
+# Validación útil en entornos restringidos; nunca sustituye a `make lint` en CI.
+lint-available: syntax
+	@for command in \
+		"shellcheck:find . -type f -name '*.sh' -not -path './dist/*' -print0 | xargs -0 -r shellcheck --severity=warning -x" \
+		"ruff:ruff check src tools tests/python && ruff format --check src tools tests/python" \
+		"mypy:mypy src/homelab" \
+		"yamllint:yamllint -c .yamllint .github apps templates" \
+		"vulture:vulture src tools --min-confidence 90" \
+		"bandit:bandit -q -r src/homelab -x tests" \
+		"radon:radon cc src/homelab -s -a" \
+		"xenon:xenon --max-absolute B --max-modules B --max-average A src/homelab"; do \
+		tool=$${command%%:*}; body=$${command#*:}; \
+		if command -v "$$tool" >/dev/null; then bash -c "$$body"; else echo "NO EJECUTADO: $$tool no está instalado"; fi; \
+	done
 
 # Pruebas rápidas de todo el núcleo.
 test-unit: syntax
 	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider tests/python
 
 test-coverage: syntax
-	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$$tmp/.coverage" PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-branch --cov-report=term-missing --cov-report=xml --cov-report=json --cov-report=html --cov-fail-under=70 tests/python
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$$tmp/.coverage" PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-branch --cov-report=term-missing --cov-report=xml:"$$tmp/coverage.xml" --cov-report=json:"$$tmp/coverage.json" --cov-report=html:"$$tmp/htmlcov" --cov-fail-under=85 tests/python
 
 # Regresiones de operaciones destructivas, rollback y reanudación.
 test-resilience: syntax
@@ -58,6 +85,13 @@ test-integration: syntax
 validate: lint supply-chain
 	./tests/validate.sh all
 
+validate-local: lint-available supply-chain
+	./tests/validate.sh all
+
+mutation: quality-tools
+	mutmut run
+
+# `test` es deliberadamente estricto.
 test: validate
 
 docs:
@@ -76,6 +110,6 @@ verify:
 	python3 tools/verify_supply_chain.py
 
 clean:
-	find . -type d \( -name '__pycache__' -o -name '.pytest_cache' -o -name '.mypy_cache' -o -name '.ruff_cache' -o -name '*.egg-info' \) -prune -exec rm -rf {} +
-	find . -type f \( -name '*.pyc' -o -name '*.pyo' -o -name '.coverage' -o -name 'coverage.xml' \) -delete
-	rm -rf build dist htmlcov
+	find . -type d \( -name '__pycache__' -o -name '.pytest_cache' -o -name '.mypy_cache' -o -name '.ruff_cache' -o -name '.mutmut-cache' -o -name '*.egg-info' \) -prune -exec rm -rf {} +
+	find . -type f \( -name '*.pyc' -o -name '*.pyo' -o -name '.coverage' -o -name 'coverage.xml' -o -name 'coverage.json' \) -delete
+	rm -rf build dist htmlcov mutants

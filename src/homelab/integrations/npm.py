@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import cast
 
+import httpx
+
 from ..errors import CommandError
 from ..types import JsonObject, JsonValue
 from .dto import NpmCertificate, NpmDnsProvider, NpmProxyHost, require_object
@@ -150,8 +152,8 @@ class NpmClient:
             "locations": [],
         }
 
-    def _mutation_response(self, response: object, *, context: str) -> JsonObject:
-        payload = response.json()  # type: ignore[attr-defined]
+    def _mutation_response(self, response: httpx.Response, *, context: str) -> JsonObject:
+        payload = response.json()
         return require_object(payload, context=context)
 
     def create_proxy_host(self, request: ProxyHostRequest) -> JsonObject:

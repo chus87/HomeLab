@@ -11,6 +11,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from homelab.models import (
+    AccessDefinition,
+    CredentialFieldDefinition,
+    CredentialsDefinition,
+    InstalledApplication,
+)
+
 from homelab.config import default_config
 from homelab.context import AppContext
 from homelab.db import StateStore
@@ -200,12 +207,12 @@ def test_credentials_are_declarative_for_unknown_module(tmp_path: Path) -> None:
     module = SimpleNamespace(
         order=1,
         name="Nueva aplicación",
-        access={"protocol": "http", "direct_port": 9999},
-        credentials={
-            "mode": "generated",
-            "onboarding_note": "Nota del módulo",
-            "fields": [{"label": "Clave", "source": "secret", "key": "NEWAPP_KEY"}],
-        },
+        access=AccessDefinition("http", 9999),
+        credentials=CredentialsDefinition(
+            "generated",
+            "Nota del módulo",
+            (CredentialFieldDefinition("Clave", "secret", "NEWAPP_KEY"),),
+        ),
     )
 
     class Catalog:
@@ -215,8 +222,12 @@ def test_credentials_are_declarative_for_unknown_module(tmp_path: Path) -> None:
             return self.modules[app_id]
 
     class State:
-        def applications(self):
-            return {"newapp": {"version": "1.0"}}
+        def installed_applications(self) -> tuple[InstalledApplication, ...]:
+            return (
+                InstalledApplication(
+                    "newapp", "1.0", True, False, 2, "checksum", {}, (), "now", "now"
+                ),
+            )
 
     class Secrets:
         def read(self, _app_id: str):

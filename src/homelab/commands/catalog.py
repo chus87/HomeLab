@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import argparse
 
-from ..types import JsonObject
-
-from ..errors import ConfigurationError, ValidationError
+from ..errors import ConfigurationError, HomelabError, ValidationError
 from ..runtime import Runtime
-from .common import latest_for, parse_selection, reload_runtime, selected_ids
+from ..use_cases import CatalogUseCase
+from .common import latest_for, parse_selection, reload_runtime
+
+
+def _use_case(runtime: Runtime) -> CatalogUseCase:
+    return CatalogUseCase(runtime.catalog)
 
 
 def cmd_catalog(runtime: Runtime, _args: argparse.Namespace) -> int:
@@ -15,9 +18,24 @@ def cmd_catalog(runtime: Runtime, _args: argparse.Namespace) -> int:
         for module in sorted(runtime.catalog.modules.values(), key=lambda item: (item.order, item.name.lower()))
     ]
     if runtime.context.output_json:
-        runtime.ui.json([{"id": row[0], "name": row[1], "category": row[2], "status": row[3], "recommended": row[4], "description": row[5]} for row in rows])
+        runtime.ui.json(
+            [
+                {
+                    "id": row[0],
+                    "name": row[1],
+                    "category": row[2],
+                    "status": row[3],
+                    "recommended": row[4],
+                    "description": row[5],
+                }
+                for row in rows
+            ]
+        )
     else:
-        runtime.ui.table(["ID", "Aplicación", "Categoría", "Estado", "Recomendada", "Descripción"], rows)
+        runtime.ui.table(
+            ["ID", "Aplicación", "Categoría", "Estado", "Recomendada", "Descripción"],
+            rows,
+        )
     return 0
 
 
@@ -29,16 +47,16 @@ def _active_apps(runtime: Runtime):
 
 
 def _list_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
-    installed = runtime.state.applications()
+    installed = {item.app_id: item for item in runtime.state.installed_applications()}
     rows = []
     for module in _active_apps(runtime):
-        item = runtime.config["apps"][module.id]
+        item = runtime.settings.application(module.id)
         installed_item = installed.get(module.id)
         rows.append(
             (
                 module.id,
-                "sí" if item["selected"] else "no",
-                installed_item.get("version", "—") if installed_item else "—",
+                "sí" if item.selected else "no",
+                installed_item.version if installed_item else "—",
                 module.name,
             )
         )
@@ -47,15 +65,15 @@ def _list_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
 
 
 def _list_enabled_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
-    for app_id in selected_ids(runtime):
+    for app_id in _use_case(runtime).selected_ids(runtime.settings):
         runtime.ui.print(app_id)
     return 0
 
 
 def _show_app_features(runtime: Runtime, args: argparse.Namespace) -> int:
     module = runtime.catalog.get(args.app_id)
-    supported = tuple(str(item) for item in module.security.get("optional_features", []))
-    enabled = set(runtime.config["apps"][module.id].get("features", []))
+    supported = module.security.optional_features
+    enabled = set(runtime.settings.application(module.id).features)
     rows = [(feature, "sí" if feature in enabled else "no") for feature in supported]
     if runtime.context.output_json:
         runtime.ui.json(
@@ -75,28 +93,20 @@ def _show_app_features(runtime: Runtime, args: argparse.Namespace) -> int:
 
 
 def _set_app_feature(runtime: Runtime, args: argparse.Namespace) -> int:
-    module = runtime.catalog.get(args.app_id)
-    supported = set(str(item) for item in module.security.get("optional_features", []))
-    if args.feature not in supported:
-        raise ValidationError(f"{module.id}: función no soportada: {args.feature}")
-    enable = args.state == "enable"
-
-    def mutate_feature(data: JsonObject) -> JsonObject:
-        app_config = data["apps"][module.id]
-        assert isinstance(app_config, dict)
-        features = set(app_config.get("features", []))
-        if enable:
-            features.add(args.feature)
-        else:
-            features.discard(args.feature)
-        app_config["features"] = sorted(features)
-        return data
-
-    runtime.config_store.update(mutate_feature)
+    enabled = args.state == "enable"
+    use_case = _use_case(runtime)
+    runtime.config_store.update_settings(
+        lambda settings: use_case.set_feature(
+            settings,
+            app_id=args.app_id,
+            feature=args.feature,
+            enabled=enabled,
+        )
+    )
     reload_runtime(runtime)
-    state = "activada" if enable else "desactivada"
+    state = "activada" if enabled else "desactivada"
     runtime.ui.ok(
-        f"{module.id}/{args.feature}: {state}. Ejecuta homelab plan y homelab apply."
+        f"{args.app_id}/{args.feature}: {state}. Ejecuta homelab plan y homelab apply."
     )
     return 0
 
@@ -106,28 +116,14 @@ def _set_apps_enabled(runtime: Runtime, args: argparse.Namespace) -> int:
     if not args.app_ids:
         raise ValidationError(f"apps {action} necesita una aplicación")
     selected = action == "enable"
-
-    def mutate(data: JsonObject) -> JsonObject:
-        apps = data["apps"]
-        assert isinstance(apps, dict)
-        for app_id in args.app_ids:
-            runtime.catalog.get(app_id)
-            app_config = apps[app_id]
-            assert isinstance(app_config, dict)
-            app_config["selected"] = selected
-        if selected:
-            closure = runtime.catalog.closure(
-                app_id
-                for app_id, item in apps.items()
-                if isinstance(item, dict) and item.get("selected")
-            )
-            for app_id in closure:
-                app_config = apps[app_id]
-                assert isinstance(app_config, dict)
-                app_config["selected"] = True
-        return data
-
-    runtime.config_store.update(mutate)
+    use_case = _use_case(runtime)
+    runtime.config_store.update_settings(
+        lambda settings: use_case.set_selected(
+            settings,
+            app_ids=tuple(args.app_ids),
+            selected=selected,
+        ).settings
+    )
     reload_runtime(runtime)
     verb = "iniciar" if selected else "detener"
     runtime.ui.ok(
@@ -141,17 +137,17 @@ def _select_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
         raise ConfigurationError("apps select requiere una terminal interactiva")
     active = _active_apps(runtime)
     runtime.ui.header("SELECCIÓN DE APLICACIONES")
-    installed = runtime.state.applications()
+    installed = {item.app_id: item for item in runtime.state.installed_applications()}
     rows = []
     for index, module in enumerate(active, 1):
-        item = runtime.config["apps"][module.id]
+        item = runtime.settings.application(module.id)
         installed_item = installed.get(module.id)
         rows.append(
             (
                 index,
-                "X" if item["selected"] else " ",
+                "X" if item.selected else " ",
                 module.name,
-                installed_item.get("version", "") if installed_item else "",
+                installed_item.version if installed_item else "",
                 module.description,
             )
         )
@@ -160,26 +156,10 @@ def _select_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
     selection = parse_selection(choice, len(active))
     if selection is None:
         return 0
-
-    def mutate(data: JsonObject) -> JsonObject:
-        apps = data["apps"]
-        assert isinstance(apps, dict)
-        for index, module in enumerate(active, 1):
-            app_config = apps[module.id]
-            assert isinstance(app_config, dict)
-            app_config["selected"] = index in selection
-        closure = runtime.catalog.closure(
-            app_id
-            for app_id, item in apps.items()
-            if isinstance(item, dict) and item.get("selected")
-        )
-        for app_id in closure:
-            app_config = apps[app_id]
-            assert isinstance(app_config, dict)
-            app_config["selected"] = True
-        return data
-
-    runtime.config_store.update(mutate)
+    use_case = _use_case(runtime)
+    runtime.config_store.update_settings(
+        lambda settings: use_case.select_indexes(settings, indexes=selection).settings
+    )
     reload_runtime(runtime)
     runtime.ui.ok("Selección guardada")
     return 0
@@ -203,60 +183,78 @@ def cmd_apps(runtime: Runtime, args: argparse.Namespace) -> int:
     return handler(runtime, args)
 
 
+def _resolve_version(runtime: Runtime, app_id: str, choice: str) -> str:
+    module = runtime.catalog.get(app_id)
+    if choice == "recommended":
+        return module.versions.recommended
+    if choice == "latest":
+        return latest_for(runtime, app_id)
+    return choice
+
+
 def cmd_versions(runtime: Runtime, args: argparse.Namespace) -> int:
     action = args.versions_action or "list"
-    apps = selected_ids(runtime) or list(runtime.catalog.active())
+    use_case = _use_case(runtime)
+    apps = use_case.selected_ids(runtime.settings) or tuple(runtime.catalog.active())
     if action in {"list", "check", "refresh"}:
         rows = []
         for app_id in apps:
             module = runtime.catalog.get(app_id)
-            installed = runtime.state.application(app_id)
+            installed = runtime.state.installed_application(app_id)
             selected = runtime.version_lock.selected(app_id, runtime.catalog, runtime.config)
             latest = "—"
             if action in {"check", "refresh"}:
                 try:
                     latest = latest_for(runtime, app_id)
-                except Exception as exc:
+                except HomelabError as exc:
                     latest = f"ERROR: {exc}"
-            rows.append((app_id, installed["version"] if installed else "—", module.versions.recommended, selected, latest))
-        runtime.ui.table(["Aplicación", "Instalada", "Recomendada", "Seleccionada", "Última"], rows)
+            rows.append(
+                (
+                    app_id,
+                    installed.version if installed else "—",
+                    module.versions.recommended,
+                    selected,
+                    latest,
+                )
+            )
+        runtime.ui.table(
+            ["Aplicación", "Instalada", "Recomendada", "Seleccionada", "Última"],
+            rows,
+        )
         return 0
     if action == "set":
-        app_id = args.app_id
-        choice = args.version
-        module = runtime.catalog.get(app_id)
-        version = module.versions.recommended if choice == "recommended" else latest_for(runtime, app_id) if choice == "latest" else choice
-
-        def mutate(data: dict[str, Any]) -> dict[str, Any]:
-            data["apps"][app_id]["version"] = version
-            return data
-
-        runtime.config_store.update(mutate)
+        version = _resolve_version(runtime, args.app_id, args.version)
+        runtime.config_store.update_settings(
+            lambda settings: use_case.set_version(
+                settings,
+                app_id=args.app_id,
+                version=version,
+            )
+        )
         reload_runtime(runtime)
-        runtime.ui.ok(f"{app_id}: versión seleccionada {version}")
+        runtime.ui.ok(f"{args.app_id}: versión seleccionada {version}")
         return 0
     if action == "select":
         if runtime.context.non_interactive:
             raise ConfigurationError("versions select requiere una terminal")
-        for app_id in selected_ids(runtime):
+        for app_id in use_case.selected_ids(runtime.settings):
             module = runtime.catalog.get(app_id)
             current = runtime.version_lock.selected(app_id, runtime.catalog, runtime.config)
-            runtime.ui.print(f"\n{module.name}: actual={current}, recomendada={module.versions.recommended}")
+            runtime.ui.print(
+                f"\n{module.name}: actual={current}, recomendada={module.versions.recommended}"
+            )
             value = input("Enter=mantener, R=recomendada, L=última, o escribe versión: ").strip()
             if not value:
                 continue
-            if value.upper() == "R":
-                version = module.versions.recommended
-            elif value.upper() == "L":
-                version = latest_for(runtime, app_id)
-            else:
-                version = value
-
-            def mutate(data: dict[str, Any], app_id=app_id, version=version) -> dict[str, Any]:
-                data["apps"][app_id]["version"] = version
-                return data
-
-            runtime.config_store.update(mutate)
+            choice = {"R": "recommended", "L": "latest"}.get(value.upper(), value)
+            version = _resolve_version(runtime, app_id, choice)
+            runtime.config_store.update_settings(
+                lambda settings, app_id=app_id, version=version: use_case.set_version(
+                    settings,
+                    app_id=app_id,
+                    version=version,
+                )
+            )
         reload_runtime(runtime)
         return 0
     raise ValidationError(f"Subcomando versions desconocido: {action}")

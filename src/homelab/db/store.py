@@ -31,9 +31,8 @@ from .repositories import (
     OperationsRepository,
     ResticRepositories,
     current_boot_id,
-    process_alive,
 )
-from .unit_of_work import UnitOfWork
+from .unit_of_work import TransactionManager, UnitOfWork
 
 
 def now() -> str:
@@ -59,28 +58,33 @@ class StateStore:
         self._domains: DomainsRepository | None = None
         self._nas: NasRepository | None = None
         self._restic: ResticRepositories | None = None
+        self._transactions: TransactionManager | None = None
 
     def open(self) -> StateStore:
         self.connection = open_database(self.path)
-        self._applications = ApplicationsRepository(self.connection, now)
+        self._transactions = TransactionManager.for_connection(self.connection)
+        self._applications = ApplicationsRepository(self.connection, now, self._transactions)
         self._operations = OperationsRepository(
             self.connection,
             now,
             boot_id=self.boot_id,
             hostname=self.hostname,
+            transactions=self._transactions,
         )
-        self._backups = BackupsRepository(self.connection, now)
-        self._domains = DomainsRepository(self.connection, now)
-        self._nas = NasRepository(self.connection, now)
-        self._restic = ResticRepositories(self.connection, now)
+        self._backups = BackupsRepository(self.connection, now, self._transactions)
+        self._domains = DomainsRepository(self.connection, now, self._transactions)
+        self._nas = NasRepository(self.connection, now, self._transactions)
+        self._restic = ResticRepositories(self.connection, now, self._transactions)
         self._import_legacy_once()
         self.operations_repository.mark_abandoned()
         return self
 
     def close(self) -> None:
         if self.connection is not None:
+            TransactionManager.release(self.connection)
             self.connection.close()
         self.connection = None
+        self._transactions = None
         self._applications = None
         self._operations = None
         self._backups = None
@@ -137,7 +141,9 @@ class StateStore:
         return self._restic
 
     def unit_of_work(self, *, immediate: bool = True) -> UnitOfWork:
-        return UnitOfWork(self.db, immediate=immediate)
+        if self._transactions is None:
+            raise RuntimeError("StateStore no está abierto")
+        return UnitOfWork(self._transactions, immediate=immediate)
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
@@ -151,12 +157,13 @@ class StateStore:
         return str(row[0]) if row else default
 
     def set_metadata(self, key: str, value: str) -> None:
-        self.db.execute(
-            "INSERT INTO metadata(key,value) VALUES(?,?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (key, value),
-        )
-        self.db.commit()
+        with self.unit_of_work() as uow:
+            self.db.execute(
+                "INSERT INTO metadata(key,value) VALUES(?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, value),
+            )
+            uow.commit()
 
     def _read_legacy_state(self) -> JsonObject:
         assert self.legacy_state is not None

@@ -2,15 +2,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
+
 
 from ..catalog import Catalog
 from ..errors import ConflictError, RollbackError, ValidationError
-from ..models import ApplicationPlan, ExecutionPlan
+from ..models import ApplicationPlan, BackupRecord, ExecutionPlan
 from ..models.operation import OperationRecord
 from ..planning.planner import Planner, compute_plan_preconditions
 from ..ports import ConfigurationRepository, OperationHistoryRepository
 from ..storage import StorageManager
+from ..types import JsonObject
 from ..versions import VersionLockStore, compare_versions
 from .apply import ApplicationExecutor
 from .restore import RestoreManager
@@ -26,7 +27,7 @@ class OperationCoordinator:
         state: OperationHistoryRepository,
         version_lock: VersionLockStore,
         config_store: ConfigurationRepository,
-        config_provider: Callable[[], dict[str, Any]],
+        config_provider: Callable[[], JsonObject],
         storage_provider: Callable[[], StorageManager],
         executor_factory: Callable[[], ApplicationExecutor],
         restore_provider: Callable[[], RestoreManager],
@@ -122,16 +123,16 @@ class OperationCoordinator:
         self,
         record: OperationRecord,
         targets: list[ApplicationPlan],
-    ) -> dict[str, dict[str, Any]]:
-        prepared: dict[str, dict[str, Any]] = {}
+    ) -> dict[str, BackupRecord]:
+        prepared: dict[str, BackupRecord] = {}
         for item in targets:
             if item.action not in {"upgrade", "downgrade"}:
                 continue
             backup_id = self.state.operation_step_detail(
                 record.operation_id, item.app_id, "safety-backup"
             )
-            backup = self.state.backup(backup_id) if backup_id else None
-            if not backup or backup.get("status") != "succeeded":
+            backup = self.state.backup_record(backup_id) if backup_id else None
+            if not backup or backup.status != "succeeded":
                 raise ConflictError(
                     f"{item.app_id}: falta el backup de seguridad necesario para el rollback"
                 )
@@ -141,7 +142,7 @@ class OperationCoordinator:
         return prepared
 
     def _set_desired_version(self, app_id: str, version: str) -> None:
-        def mutate(data: dict[str, Any]) -> dict[str, Any]:
+        def mutate(data: JsonObject) -> JsonObject:
             data["apps"][app_id]["version"] = version
             return data
 
@@ -152,7 +153,7 @@ class OperationCoordinator:
         self,
         rollback_id: str,
         item: ApplicationPlan,
-        backup: dict[str, Any],
+        backup: BackupRecord,
     ) -> None:
         if item.current_version is None:
             raise RollbackError(f"{item.app_id}: el plan no conserva la versión anterior")
@@ -161,11 +162,11 @@ class OperationCoordinator:
             self.config_provider().get("apps", {}).get(item.app_id, {}).get("version", "")
         )
         self._set_desired_version(item.app_id, item.current_version)
-        installed = self.state.application(item.app_id)
+        installed = self.state.installed_application(item.app_id)
         if not installed:
             raise RollbackError(f"{item.app_id}: ya no aparece como instalada")
 
-        installed_version = str(installed["version"])
+        installed_version = installed.version
         direction = (
             "upgrade"
             if compare_versions(item.current_version, installed_version) > 0
@@ -183,7 +184,7 @@ class OperationCoordinator:
             rollback_executor.ensure_runtime()
             rollback_executor.apply_one(rollback_id, rollback_item)
             self.reload_runtime()
-            self.restore_provider().restore(item.app_id, str(backup["path"]))
+            self.restore_provider().restore(item.app_id, backup.path)
         except BaseException as primary_error:
             if not previous_desired_version:
                 raise
@@ -201,7 +202,7 @@ class OperationCoordinator:
         self,
         rollback_id: str,
         item: ApplicationPlan,
-        prepared: dict[str, dict[str, Any]],
+        prepared: dict[str, BackupRecord],
         executor: ApplicationExecutor,
     ) -> None:
         if item.action == "stop":

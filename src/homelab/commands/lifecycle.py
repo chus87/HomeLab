@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Any
 
 
 from ..doctor import Doctor
@@ -21,13 +20,15 @@ from ..systemd import SystemdInstaller
 from ..use_cases import (
     ApplyRequest,
     ApplyUseCase,
+    ConfigurationUseCase,
+    LifecycleUseCase,
     OperationsRequest,
     OperationsUseCase,
     PlanRequest,
     PlanUseCase,
     load_saved_plan,
 )
-from .common import confirm, detect_network, ensure_admin, reload_runtime, selected_ids
+from .common import confirm, detect_network, ensure_admin, reload_runtime
 from .configuration import configure_domains
 
 
@@ -111,26 +112,45 @@ def _load_saved_plan(path: str) -> ExecutionPlan:
     return load_saved_plan(target, schema_path)
 
 
+def _domain_manager(runtime: Runtime) -> DomainManager:
+    return DomainManager(
+        runtime.context,
+        runtime.config_store,
+        runtime.config,
+        runtime.catalog,
+        runtime.state,
+        runtime.docker,
+        runtime.secrets,
+        runtime.hooks,
+        runtime.backup,
+        runtime.logger,
+    )
+
+
+def _lifecycle_use_case(runtime: Runtime) -> LifecycleUseCase:
+    return LifecycleUseCase(
+        catalog=runtime.catalog,
+        settings_provider=lambda: runtime.settings,
+        config_provider=lambda: runtime.config,
+        state=runtime.state,
+        executor_factory=lambda: build_executor(runtime),
+        version_selector=runtime.version_lock,
+        storage=runtime.storage,
+        backup=runtime.backup,
+        restore=runtime.restore,
+        maintenance=runtime.maintenance,
+    )
+
+
 def _post_apply(runtime: Runtime) -> None:
     if (
         any(
             item.get("domain") and item.get("access") != "none"
             for item in runtime.config["apps"].values()
         )
-        and runtime.state.application("nginx-proxy-manager")
+        and runtime.state.installed_application("nginx-proxy-manager")
     ):
-        DomainManager(
-            runtime.context,
-            runtime.config_store,
-            runtime.config,
-            runtime.catalog,
-            runtime.state,
-            runtime.docker,
-            runtime.secrets,
-            runtime.hooks,
-            runtime.backup,
-            runtime.logger,
-        ).apply()
+        _domain_manager(runtime).apply()
     CredentialExporter(
         runtime.context.paths.credentials_file,
         runtime.context.paths.user,
@@ -167,14 +187,12 @@ def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
 
     detect_network(runtime)
     ensure_admin(runtime)
-    if not runtime.config["storage"].get("pinned"):
+    if not runtime.settings.storage.pinned:
         storage = runtime.storage.configure_automatic()
-
-        def mutate(data: dict[str, Any]) -> dict[str, Any]:
-            data["storage"] = storage
-            return data
-
-        runtime.config_store.update(mutate)
+        use_case = ConfigurationUseCase(runtime.catalog)
+        runtime.config_store.update_settings(
+            lambda settings: use_case.set_storage(settings, storage)
+        )
         reload_runtime(runtime)
     saved_plan = getattr(args, "plan", None)
     planner = Planner(
@@ -189,63 +207,47 @@ def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
 
 
 def cmd_pull(runtime: Runtime, _args: argparse.Namespace) -> int:
-    executor = build_executor(runtime)
-    executor.ensure_runtime()
-    for app_id in selected_ids(runtime):
-        executor.pull(app_id, runtime.version_lock.selected(app_id, runtime.catalog, runtime.config))
+    _lifecycle_use_case(runtime).pull()
     return 0
 
 
 def cmd_start(runtime: Runtime, _args: argparse.Namespace) -> int:
-    executor = build_executor(runtime)
-    executor.ensure_runtime()
-    status = runtime.storage.nas_status() if runtime.config["storage"].get("active_backend") == "nas" else None
-    for app_id in selected_ids(runtime):
-        installed = runtime.state.application(app_id)
-        if not installed:
-            continue
-        if installed.get("uses_nas") and status and not status.available:
-            runtime.ui.warning(f"{app_id}: no se arranca porque el NAS no está disponible")
-            continue
-        executor.start(app_id)
+    result = _lifecycle_use_case(runtime).start()
+    for app_id in result.skipped_nas:
+        runtime.ui.warning(f"{app_id}: no se arranca porque el NAS no está disponible")
     return 0
 
 
 def cmd_stop(runtime: Runtime, _args: argparse.Namespace) -> int:
-    executor = build_executor(runtime)
-    installed = [app_id for app_id, item in runtime.state.applications().items() if item and item.get("enabled") and app_id in runtime.catalog.modules]
-    for app_id in reversed(runtime.catalog.topological_order(installed)):
-        executor.stop(app_id)
+    _lifecycle_use_case(runtime).stop()
     return 0
 
 
 def cmd_backup(runtime: Runtime, args: argparse.Namespace) -> int:
-    if getattr(args, "backup_init", False):
-        with runtime.maintenance(600):
-            result = runtime.backup.initialize_backend()
+    result = _lifecycle_use_case(runtime).backup_apps(
+        getattr(args, "app_id", None),
+        initialize=getattr(args, "backup_init", False),
+    )
+    if result.initialized is not None:
         if runtime.context.output_json:
-            runtime.ui.json(result)
+            runtime.ui.json(result.initialized)
         else:
             runtime.ui.ok(
-                f"Repositorio Restic preparado: {result['repository']} ({result['repository_id']})"
+                f"Repositorio Restic preparado: {result.initialized['repository']} "
+                f"({result.initialized['repository_id']})"
             )
         return 0
-    app_id = getattr(args, "app_id", None)
-    apps = [app_id] if app_id else [
-        candidate
-        for candidate in selected_ids(runtime)
-        if runtime.state.application(candidate) and runtime.catalog.get(candidate).backup.get("supported")
-    ]
-    with runtime.maintenance(86400):
-        for candidate in apps:
-            result = runtime.backup.create(candidate)
-            runtime.ui.ok(f"Backup de {candidate}: {result['path']}")
+    for app_id, backup in result.backups:
+        runtime.ui.ok(f"Backup de {app_id}: {backup['path']}")
     return 0
 
 
 def cmd_restore(runtime: Runtime, args: argparse.Namespace) -> int:
-    with runtime.maintenance(86400):
-        runtime.restore.restore(args.app_id, args.source, verify_only=args.verify_only)
+    _lifecycle_use_case(runtime).restore(
+        args.app_id,
+        args.source,
+        verify_only=args.verify_only,
+    )
     runtime.ui.ok("Backup verificado" if args.verify_only else "Restauración completada")
     return 0
 
@@ -270,20 +272,9 @@ def cmd_doctor(runtime: Runtime, args: argparse.Namespace) -> int:
 def cmd_domains(runtime: Runtime, args: argparse.Namespace) -> int:
     if args.configure or not runtime.context.non_interactive:
         configure_domains(runtime)
-    if runtime.state.application("nginx-proxy-manager"):
+    if runtime.state.installed_application("nginx-proxy-manager"):
         with runtime.maintenance(3600):
-            DomainManager(
-                runtime.context,
-                runtime.config_store,
-                runtime.config,
-                runtime.catalog,
-                runtime.state,
-                runtime.docker,
-                runtime.secrets,
-                runtime.hooks,
-                runtime.backup,
-                runtime.logger,
-            ).apply()
+            _domain_manager(runtime).apply()
     return 0
 
 
@@ -398,13 +389,6 @@ def _present_operation_rollback(runtime: Runtime, result) -> None:
 def cmd_operations(runtime: Runtime, args: argparse.Namespace) -> int:
     action = args.operations_action or "list"
     _confirm_operations_action(runtime, action)
-    request = OperationsRequest(
-        action=action,
-        operation_id=getattr(args, "operation_id", "latest"),
-        limit=getattr(args, "limit", 20),
-        command=getattr(args, "operation_command", None),
-    )
-    result = _operations_use_case(runtime).execute(request)
     presenters = {
         "list": _present_operations_list,
         "show": _present_operation_detail,
@@ -415,6 +399,13 @@ def cmd_operations(runtime: Runtime, args: argparse.Namespace) -> int:
         presenter = presenters[action]
     except KeyError as exc:
         raise ValidationError(f"Subcomando operations desconocido: {action}") from exc
+    request = OperationsRequest(
+        action=action,
+        operation_id=getattr(args, "operation_id", "latest"),
+        limit=getattr(args, "limit", 20),
+        command=getattr(args, "operation_command", None),
+    )
+    result = _operations_use_case(runtime).execute(request)
     presenter(runtime, result)
     return 0
 

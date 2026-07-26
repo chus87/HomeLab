@@ -5,10 +5,10 @@ import os
 import pwd
 import tempfile
 from pathlib import Path
-from typing import Any
 
 from .context import AppContext
 from .runner import CommandRunner
+from .types import JsonObject
 
 
 def _systemd_quote(value: str | Path) -> str:
@@ -25,7 +25,7 @@ def _systemd_environment(name: str, value: str | Path) -> str:
 
 
 class SystemdInstaller:
-    def __init__(self, context: AppContext, config: dict[str, Any], runner: CommandRunner) -> None:
+    def __init__(self, context: AppContext, config: JsonObject, runner: CommandRunner) -> None:
         self.context = context
         self.config = config
         self.runner = runner

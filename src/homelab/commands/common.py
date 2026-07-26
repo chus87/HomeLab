@@ -1,17 +1,16 @@
 from __future__ import annotations
 
 import getpass
-import ipaddress
 import os
 import re
 import sys
 from pathlib import Path
-from typing import Any
 
 from ..context import AppContext
 from ..errors import ConfigurationError, ValidationError
 from ..integrations import GitHubReleaseClient
 from ..runtime import Runtime
+from ..use_cases import CatalogUseCase, ConfigurationUseCase, parse_network
 from ..versions import normalize_version
 
 
@@ -47,59 +46,56 @@ def prompt(context: AppContext, text: str, default: str = "", *, secret: bool = 
 
 
 def valid_email(value: str) -> bool:
-    return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value)) and value.lower() not in {"admin@example.com", "correo@ejemplo.com"}
+    return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value)) and value.lower() not in {
+        "admin@example.com",
+        "correo@ejemplo.com",
+    }
 
 
 def detect_network(runtime: Runtime) -> None:
     route = runtime.runner.run(["ip", "-4", "route", "get", "1.1.1.1"], check=False)
-    server_ip = ""
-    interface = ""
-    parts = route.stdout.split()
-    for index, part in enumerate(parts):
-        if part == "src" and index + 1 < len(parts):
-            server_ip = parts[index + 1]
-        elif part == "dev" and index + 1 < len(parts):
-            interface = parts[index + 1]
-    lan_subnet = ""
-    if interface:
-        addresses = runtime.runner.run(["ip", "-o", "-4", "addr", "show", "dev", interface, "scope", "global"], check=False).stdout.split()
-        for token in addresses:
-            if "/" in token and token[0].isdigit():
-                try:
-                    lan_subnet = str(ipaddress.ip_interface(token).network)
-                except ValueError:
-                    pass
-                break
-    if not server_ip:
+    preliminary = parse_network(route.stdout)
+    addresses = ""
+    if preliminary.interface:
+        addresses = runtime.runner.run(
+            [
+                "ip",
+                "-o",
+                "-4",
+                "addr",
+                "show",
+                "dev",
+                preliminary.interface,
+                "scope",
+                "global",
+            ],
+            check=False,
+        ).stdout
+    detection = parse_network(route.stdout, addresses)
+    if not detection.server_ip:
         return
-
-    def mutate(data: dict[str, Any]) -> dict[str, Any]:
-        data["network"]["server_ip"] = server_ip
-        if lan_subnet:
-            data["network"]["lan_subnet"] = lan_subnet
-        return data
-
-    runtime.config_store.update(mutate)
+    use_case = ConfigurationUseCase(runtime.catalog)
+    runtime.config_store.update_settings(
+        lambda settings: use_case.set_network(settings, detection)
+    )
     reload_runtime(runtime)
 
 
 def ensure_admin(runtime: Runtime) -> None:
-    email = str(runtime.config["admin"].get("email", ""))
+    email = runtime.settings.admin.email
     while not valid_email(email):
         if runtime.context.non_interactive:
             raise ConfigurationError("Configura un correo administrativo real")
         email = prompt(runtime.context, "Correo administrativo", email).lower()
         if not valid_email(email):
             runtime.ui.warning("Introduce un correo real; no se admiten direcciones de ejemplo")
-    user = prompt(runtime.context, "Usuario administrativo", str(runtime.config["admin"].get("user", "admin")))
+    user = prompt(runtime.context, "Usuario administrativo", runtime.settings.admin.user)
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", user):
         raise ValidationError("Usuario administrativo no válido")
-
-    def mutate(data: dict[str, Any]) -> dict[str, Any]:
-        data["admin"] = {"user": user, "email": email}
-        return data
-
-    runtime.config_store.update(mutate)
+    use_case = ConfigurationUseCase(runtime.catalog)
+    runtime.config_store.update_settings(
+        lambda settings: use_case.set_admin(settings, user=user, email=email)
+    )
     reload_runtime(runtime)
 
 
@@ -122,8 +118,7 @@ def parse_selection(value: str, maximum: int) -> set[int] | None:
 
 
 def selected_ids(runtime: Runtime) -> list[str]:
-    requested = [app_id for app_id, item in runtime.config["apps"].items() if item.get("selected") and app_id in runtime.catalog.active()]
-    return runtime.catalog.topological_order(requested)
+    return list(CatalogUseCase(runtime.catalog).selected_ids(runtime.settings))
 
 
 def latest_for(runtime: Runtime, app_id: str) -> str:
@@ -131,10 +126,15 @@ def latest_for(runtime: Runtime, app_id: str) -> str:
     provider = module.versions.provider_type
     if provider == "static" or not module.versions.repository:
         return module.versions.recommended
-    release = GitHubReleaseClient(runtime.context.paths.cache_dir, runtime.logger).latest(
-        module.versions.repository, include_prereleases=module.versions.include_prereleases
+    release = GitHubReleaseClient(runtime.context.paths.cache_dir, runtime.logger).latest_release(
+        module.versions.repository,
+        include_prereleases=module.versions.include_prereleases,
     )
-    tag = str(release.get("tag_name") or release.get("name") or "")
+    tag = release.tag_name or release.name
     if not tag:
         raise ConfigurationError(f"No se pudo determinar la última versión de {app_id}")
-    return normalize_version(tag, strip_prefix=module.versions.strip_prefix, append_suffix=module.versions.append_suffix)
+    return normalize_version(
+        tag,
+        strip_prefix=module.versions.strip_prefix,
+        append_suffix=module.versions.append_suffix,
+    )

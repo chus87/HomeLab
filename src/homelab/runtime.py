@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from copy import deepcopy
-from dataclasses import dataclass
+from functools import cached_property
 
 from . import __version__
 from .catalog import Catalog
@@ -12,12 +11,13 @@ from .db import StateStore
 from .locks import file_lock
 from .logging import configure_logging
 from .models import HomelabSettings
-from .models.configuration import settings_from_json
 from .operations.backup import BackupManager
 from .operations.health import HealthChecker
 from .operations.hooks import HookExecutor
 from .operations.restore import RestoreManager
+from .models.configuration import settings_from_json, settings_to_json
 from .runner import CommandRunner
+from .service_factory import RuntimeServices, build_runtime_services
 from .services import DockerService, SecretStore
 from .storage import StorageManager
 from .types import JsonObject
@@ -25,21 +25,8 @@ from .ui import Ui
 from .versions import VersionLockStore
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeServices:
-    storage: StorageManager
-    hooks: HookExecutor
-    health: HealthChecker
-    backup: BackupManager
-    restore: RestoreManager
-
-
 class Runtime:
-    """Grafo de servicios construido sobre una única instantánea de configuración.
-
-    Cada recarga reemplaza atómicamente la instantánea y todos los servicios que
-    dependen de ella. Ningún servicio se parchea modificando atributos internos.
-    """
+    """Grafo perezoso construido desde una única configuración inmutable."""
 
     def __init__(self, context: AppContext, ui: Ui) -> None:
         self.context = context
@@ -52,55 +39,59 @@ class Runtime:
         )
         self.runner = CommandRunner(dry_run=context.dry_run, logger=self.logger)
         self.config_store = ConfigStore(context.paths.config_file, context.paths.user, context.paths.home)
-        initial_config = self.config_store.load()
-        self.catalog = Catalog(context.source_root / "apps").load()
-        self._config = self._ensure_app_defaults(initial_config)
-        self._settings = settings_from_json(self._config)
-        self.version_lock = VersionLockStore(context.paths.versions_lock, __version__)
-        self.lock_data = self.version_lock.load()
-        self.state = StateStore(context.paths.state_db, context.paths.legacy_state_file).open()
-        self.docker = DockerService(self.runner, self.logger)
-        self.secrets = SecretStore(context.paths.secrets_dir)
-        self._services = self._build_services(self._config)
+        initial_config = self._ensure_app_defaults(self.config_store.load())
+        self._settings = settings_from_json(initial_config)
+
+    @cached_property
+    def catalog(self) -> Catalog:
+        return Catalog(self.context.source_root / "apps").load()
+
+    @cached_property
+    def version_lock(self) -> VersionLockStore:
+        store = VersionLockStore(self.context.paths.versions_lock, __version__)
+        store.load()
+        return store
+
+    @property
+    def lock_data(self) -> JsonObject:
+        return self.version_lock.data
+
+    @lock_data.setter
+    def lock_data(self, value: JsonObject) -> None:
+        self.version_lock.data = value
+
+    @cached_property
+    def state(self) -> StateStore:
+        return StateStore(self.context.paths.state_db, self.context.paths.legacy_state_file).open()
+
+    @cached_property
+    def docker(self) -> DockerService:
+        return DockerService(self.runner, self.logger)
+
+    @cached_property
+    def secrets(self) -> SecretStore:
+        return SecretStore(self.context.paths.secrets_dir)
 
     @property
     def config(self) -> JsonObject:
-        """Instantánea JSON compatible para adaptadores todavía no migrados."""
-        return self._config
+        """Copia JSON para adaptadores heredados; nunca expone estado mutable interno."""
+        return settings_to_json(self._settings)
 
     @property
     def settings(self) -> HomelabSettings:
         return self._settings
 
-    def _build_services(self, config: JsonObject) -> RuntimeServices:
-        snapshot = deepcopy(config)
-        storage = StorageManager(self.context, deepcopy(snapshot), self.runner, self.logger)
-        hooks = HookExecutor(self.context, deepcopy(snapshot), self.catalog, self.runner, self.logger)
-        health = HealthChecker(self.catalog, self.docker, hooks, self.state, deepcopy(snapshot))
-        backup = BackupManager(
+    @cached_property
+    def _services(self) -> RuntimeServices:
+        return build_runtime_services(
             self.context,
-            deepcopy(snapshot),
+            self._settings,
             self.catalog,
             self.state,
-            hooks,
-            self.docker,
             self.runner,
-            storage,
-            self.logger,
-        )
-        restore = RestoreManager(
-            self.context,
-            deepcopy(snapshot),
-            self.catalog,
-            self.state,
-            backup,
-            hooks,
-            health,
             self.docker,
-            storage,
             self.logger,
         )
-        return RuntimeServices(storage, hooks, health, backup, restore)
 
     @property
     def storage(self) -> StorageManager:
@@ -123,20 +114,18 @@ class Runtime:
         return self._services.restore
 
     def close(self) -> None:
-        self.state.close()
+        state = self.__dict__.get("state")
+        if isinstance(state, StateStore):
+            state.close()
 
     def reload(self) -> None:
-        config = self.config_store.load()
-        self.lock_data = self.version_lock.load()
-        settings = settings_from_json(config)
-        services = self._build_services(config)
-        self._config = config
-        self._settings = settings
-        self._services = services
+        self._settings = settings_from_json(self._ensure_app_defaults(self.config_store.load()))
+        if "version_lock" in self.__dict__:
+            self.version_lock.load()
+        self.__dict__.pop("_services", None)
 
     def _ensure_app_defaults(self, config: JsonObject) -> JsonObject:
-        data = deepcopy(config)
-        raw_apps = data.setdefault("apps", {})
+        raw_apps = config.setdefault("apps", {})
         if not isinstance(raw_apps, dict):
             raise RuntimeError("La configuración validada contiene apps inválido")
         changed = False
@@ -167,8 +156,8 @@ class Runtime:
                     raw_item[key] = value
                     changed = True
         if changed:
-            self.config_store.save(data)
-        return data
+            self.config_store.save(config)
+        return config
 
     def maintenance(self, timeout: float = 1800) -> AbstractContextManager[None]:
         return file_lock(self.context.paths.locks_dir / "maintenance.lock", timeout=timeout)

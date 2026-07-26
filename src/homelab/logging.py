@@ -8,7 +8,8 @@ import sys
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any
+
+from .types import JsonObject
 
 _SECRET_KEY = r"(?:access[_-]?token|refresh[_-]?token|api[_-]?key|token|password|passwd|secret|authorization)"
 _SECRET_PATTERNS = (
@@ -43,7 +44,7 @@ class RedactingFormatter(logging.Formatter):
 
 class JsonLineFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        data: dict[str, Any] = {
+        data: JsonObject = {
             "timestamp": datetime.now().astimezone().isoformat(),
             "level": record.levelname.lower(),
             "logger": record.name,

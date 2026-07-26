@@ -6,13 +6,19 @@ from collections.abc import Callable, Mapping
 
 from ...models import InstalledApplication
 from ...types import JsonObject
-from ..unit_of_work import UnitOfWork
+from ..unit_of_work import TransactionManager, UnitOfWork
 
 
 class ApplicationsRepository:
-    def __init__(self, connection: sqlite3.Connection, clock: Callable[[], str]) -> None:
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        clock: Callable[[], str],
+        transactions: TransactionManager | None = None,
+    ) -> None:
         self.connection = connection
         self.clock = clock
+        self.transactions = transactions or TransactionManager.for_connection(connection)
 
     def get(self, app_id: str) -> InstalledApplication | None:
         row = self.connection.execute("SELECT * FROM applications WHERE app_id=?", (app_id,)).fetchone()
@@ -37,35 +43,37 @@ class ApplicationsRepository:
         existing = self.get(app_id)
         stamp = self.clock()
         installed_at = existing.installed_at if existing else stamp
-        self.connection.execute(
-            """INSERT INTO applications(
-                app_id,version,enabled,uses_nas,module_schema,module_checksum,storage_json,image_lock_json,installed_at,updated_at
-            ) VALUES(?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(app_id) DO UPDATE SET
-                version=excluded.version,enabled=excluded.enabled,uses_nas=excluded.uses_nas,
-                module_schema=excluded.module_schema,module_checksum=excluded.module_checksum,
-                storage_json=excluded.storage_json,image_lock_json=excluded.image_lock_json,updated_at=excluded.updated_at""",
-            (
-                app_id,
-                version,
-                int(enabled),
-                int(uses_nas),
-                module_schema,
-                module_checksum,
-                json.dumps(dict(storage_paths), sort_keys=True),
-                json.dumps(image_lock, sort_keys=True),
-                installed_at,
-                stamp,
-            ),
-        )
-        self.connection.commit()
+        with UnitOfWork(self.transactions) as uow:
+            self.connection.execute(
+                """INSERT INTO applications(
+                    app_id,version,enabled,uses_nas,module_schema,module_checksum,storage_json,image_lock_json,installed_at,updated_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(app_id) DO UPDATE SET
+                    version=excluded.version,enabled=excluded.enabled,uses_nas=excluded.uses_nas,
+                    module_schema=excluded.module_schema,module_checksum=excluded.module_checksum,
+                    storage_json=excluded.storage_json,image_lock_json=excluded.image_lock_json,updated_at=excluded.updated_at""",
+                (
+                    app_id,
+                    version,
+                    int(enabled),
+                    int(uses_nas),
+                    module_schema,
+                    module_checksum,
+                    json.dumps(dict(storage_paths), sort_keys=True),
+                    json.dumps(image_lock, sort_keys=True),
+                    installed_at,
+                    stamp,
+                ),
+            )
+            uow.commit()
 
     def set_enabled(self, app_id: str, enabled: bool) -> None:
-        self.connection.execute(
-            "UPDATE applications SET enabled=?,updated_at=? WHERE app_id=?",
-            (int(enabled), self.clock(), app_id),
-        )
-        self.connection.commit()
+        with UnitOfWork(self.transactions) as uow:
+            self.connection.execute(
+                "UPDATE applications SET enabled=?,updated_at=? WHERE app_id=?",
+                (int(enabled), self.clock(), app_id),
+            )
+            uow.commit()
 
     def restore(self, app_id: str, snapshot: Mapping[str, object] | None) -> None:
         columns = (
@@ -73,7 +81,7 @@ class ApplicationsRepository:
             "storage_json", "image_lock_json", "installed_at", "updated_at", "last_backup",
             "last_backup_path", "last_backup_id", "last_restore", "last_restore_source", "last_restore_version",
         )
-        with UnitOfWork(self.connection) as uow:
+        with UnitOfWork(self.transactions) as uow:
             self.connection.execute("DELETE FROM applications WHERE app_id=?", (app_id,))
             if snapshot is not None:
                 values = dict(snapshot)

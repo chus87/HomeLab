@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from ...models import OperationRecord, OperationStep
-from ..unit_of_work import UnitOfWork
+from ..unit_of_work import TransactionManager, UnitOfWork
 
 
 def current_boot_id() -> str:
@@ -40,11 +40,13 @@ class OperationsRepository:
         *,
         boot_id: str | None = None,
         hostname: str | None = None,
+        transactions: TransactionManager | None = None,
     ) -> None:
         self.connection = connection
         self.clock = clock
         self.boot_id = current_boot_id() if boot_id is None else boot_id
         self.hostname = socket.gethostname() if hostname is None else hostname
+        self.transactions = transactions or TransactionManager.for_connection(connection)
 
     def _alive(self, row: sqlite3.Row) -> bool:
         owner_pid = int(row["owner_pid"] or 0)
@@ -68,7 +70,7 @@ class OperationsRepository:
         if not abandoned:
             return
         stamp = self.clock()
-        with UnitOfWork(self.connection) as uow:
+        with UnitOfWork(self.transactions) as uow:
             self.connection.executemany(
                 "UPDATE operations SET status='failed', finished_at=?, error_type='Interrupted', "
                 "error_message='La ejecución anterior terminó sin cerrar la operación' WHERE operation_id=?",
@@ -87,32 +89,34 @@ class OperationsRepository:
         operation_id = f"op-{uuid.uuid4().hex}"
         stamp = self.clock()
         preconditions = plan.get("preconditions") if plan else None
-        self.connection.execute(
-            """INSERT INTO operations(
-                operation_id,command,status,started_at,owner_pid,boot_id,hostname,heartbeat_at,
-                plan_json,preconditions_json,parent_operation_id,retry_of
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                operation_id, command, "running", stamp, os.getpid(), self.boot_id, self.hostname, stamp,
-                json.dumps(plan, sort_keys=True) if plan else None,
-                json.dumps(preconditions, sort_keys=True) if preconditions else None,
-                parent_operation_id, retry_of,
-            ),
-        )
-        self.connection.commit()
+        with UnitOfWork(self.transactions) as uow:
+            self.connection.execute(
+                """INSERT INTO operations(
+                    operation_id,command,status,started_at,owner_pid,boot_id,hostname,heartbeat_at,
+                    plan_json,preconditions_json,parent_operation_id,retry_of
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    operation_id, command, "running", stamp, os.getpid(), self.boot_id, self.hostname, stamp,
+                    json.dumps(plan, sort_keys=True) if plan else None,
+                    json.dumps(preconditions, sort_keys=True) if preconditions else None,
+                    parent_operation_id, retry_of,
+                ),
+            )
+            uow.commit()
         return operation_id
 
     def heartbeat(self, operation_id: str) -> None:
-        self.connection.execute(
-            "UPDATE operations SET heartbeat_at=?,owner_pid=?,boot_id=?,hostname=? WHERE operation_id=? AND status='running'",
-            (self.clock(), os.getpid(), self.boot_id, self.hostname, operation_id),
-        )
-        self.connection.commit()
+        with UnitOfWork(self.transactions) as uow:
+            self.connection.execute(
+                "UPDATE operations SET heartbeat_at=?,owner_pid=?,boot_id=?,hostname=? WHERE operation_id=? AND status='running'",
+                (self.clock(), os.getpid(), self.boot_id, self.hostname, operation_id),
+            )
+            uow.commit()
 
     def step(self, operation_id: str, app_id: str, step: str, status: str, detail: str = "") -> None:
         stamp = self.clock()
         finished = stamp if status in {"succeeded", "failed", "skipped"} else None
-        with UnitOfWork(self.connection) as uow:
+        with UnitOfWork(self.transactions) as uow:
             self.connection.execute(
                 """INSERT INTO operation_steps(operation_id,app_id,step,status,detail,started_at,finished_at)
                 VALUES(?,?,?,?,?,?,?)
@@ -136,11 +140,12 @@ class OperationsRepository:
         rollback_status: str | None = None,
     ) -> None:
         stamp = self.clock()
-        self.connection.execute(
-            "UPDATE operations SET status=?,finished_at=?,heartbeat_at=?,error_type=?,error_message=?,rollback_status=? WHERE operation_id=?",
-            (status, stamp, stamp, error_type, error_message, rollback_status, operation_id),
-        )
-        self.connection.commit()
+        with UnitOfWork(self.transactions) as uow:
+            self.connection.execute(
+                "UPDATE operations SET status=?,finished_at=?,heartbeat_at=?,error_type=?,error_message=?,rollback_status=? WHERE operation_id=?",
+                (status, stamp, stamp, error_type, error_message, rollback_status, operation_id),
+            )
+            uow.commit()
 
     def get(self, operation_id: str) -> OperationRecord | None:
         row = self.connection.execute("SELECT * FROM operations WHERE operation_id=?", (operation_id,)).fetchone()
@@ -190,8 +195,9 @@ class OperationsRepository:
         return OperationRecord.from_mapping(dict(row)) if row else None
 
     def mark_rolled_back(self, operation_id: str, rollback_operation_id: str) -> None:
-        self.connection.execute(
-            "UPDATE operations SET status='rolled_back', rollback_status=? WHERE operation_id=?",
-            (f"succeeded:{rollback_operation_id}", operation_id),
-        )
-        self.connection.commit()
+        with UnitOfWork(self.transactions) as uow:
+            self.connection.execute(
+                "UPDATE operations SET status='rolled_back', rollback_status=? WHERE operation_id=?",
+                (f"succeeded:{rollback_operation_id}", operation_id),
+            )
+            uow.commit()

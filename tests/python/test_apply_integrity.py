@@ -15,7 +15,8 @@ from homelab.config import ConfigStore, default_config
 from homelab.context import AppContext
 from homelab.db import StateStore
 from homelab.errors import BackupError, CommandError
-from homelab.models import ApplicationPlan, ExecutionPlan
+from homelab.models.configuration import HomelabSettings
+from homelab.models import CapabilitiesDefinition, ApplicationPlan, ExecutionPlan
 from homelab.operations.apply import ApplicationExecutor
 from homelab.operations.backup import BackupManager
 from homelab.operations.domains import DomainManager
@@ -51,6 +52,9 @@ class DesiredStateCatalog:
     def closure(self, app_ids) -> set[str]:
         return set(app_ids)
 
+    def topological_order(self, app_ids) -> list[str]:
+        return list(app_ids)
+
 
 class MemoryConfigStore:
     def __init__(self, data: dict[str, Any]) -> None:
@@ -59,6 +63,12 @@ class MemoryConfigStore:
     def update(self, mutator) -> dict[str, Any]:
         self.data = mutator(deepcopy(self.data))
         return deepcopy(self.data)
+
+    def update_settings(self, mutator):
+        settings = HomelabSettings.from_mapping(self.data)
+        result = mutator(settings)
+        self.data = result.to_mapping()
+        return result
 
 
 class DesiredStateOnly:
@@ -474,7 +484,7 @@ def test_domain_failure_restores_pihole_npm_state_and_operation(tmp_path: Path, 
         name="Demo",
         module_dir=tmp_path / "module",
         proxy=proxy,
-        capabilities={"dns": True},
+        capabilities=CapabilitiesDefinition(False, True, False, False, False),
     )
     module.module_dir.mkdir()
 
