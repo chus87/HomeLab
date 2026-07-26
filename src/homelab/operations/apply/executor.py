@@ -8,17 +8,17 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..atomic import atomic_write_bytes
-from ..catalog import Catalog
-from ..context import AppContext
-from ..errors import ConflictError, DockerError, RollbackError
-from ..locks import file_lock
-from ..models import ApplicationPlan, ExecutionPlan, InstalledApplication
-from ..models.configuration import settings_from_json, settings_to_json
-from ..models.application import deployment_checksum
-from ..paths import ensure_not_symlink
-from ..planning.planner import compute_plan_preconditions
-from ..ports import (
+from ...atomic import atomic_write_bytes
+from ...catalog import Catalog
+from ...context import AppContext
+from ...errors import ConflictError, DockerError, RollbackError
+from ...locks import file_lock
+from ...models import ApplicationPlan, ExecutionPlan, InstalledApplication
+from ...models.configuration import settings_from_json, settings_to_json
+from ...models.application import deployment_checksum
+from ...paths import ensure_not_symlink
+from ...planning.planner import compute_plan_preconditions
+from ...ports import (
     ApplyBackup,
     ApplyHealth,
     ApplyHooks,
@@ -28,40 +28,13 @@ from ..ports import (
     ContainerRuntime,
     OperationRepository,
 )
-from ..runner import CommandRunner
-from ..service_factory import build_apply_services
-from ..types import JsonObject
-from ..versions import VersionLockStore, image_references
+from ...runner import CommandRunner
+from ...service_factory import build_apply_services
+from ...types import JsonObject
+from ...versions import VersionLockStore, image_references
 
-@dataclass(slots=True)
-class _ApplyTransaction:
-    operation_id: str
-    plan: ApplicationPlan
-    installed: InstalledApplication | None
-    config_snapshot: JsonObject
-    lock_snapshot: JsonObject
-    secret_snapshot: tuple[Path, bytes | None]
-    app_dir: Path
-    app_dir_existed: bool
-    project_snapshot: Path
-    safety_backup: JsonObject | None = None
-    deployment_started: bool = False
-    storage_existence: dict[str, bool] = field(default_factory=dict)
-    storage_paths: dict[str, str] = field(default_factory=dict)
-    uses_nas: bool = False
-    image_lock: list[dict[str, str]] = field(default_factory=list)
-
-
-_MANAGED_PROJECT_ITEMS = (
-    "compose.yaml",
-    "compose.lock.yaml",
-    "compose.features.yaml",
-    ".env",
-    ".secrets",
-    "module.json",
-    "versions.json",
-    "nginx-advanced.conf",
-)
+from .context import ApplyTransaction, MANAGED_PROJECT_ITEMS
+from .pipeline import run_apply_pipeline
 
 
 class ApplicationExecutor:
@@ -215,7 +188,7 @@ class ApplicationExecutor:
             raise DockerError(f"{app_dir.name}: el directorio de aplicación no puede ser un enlace simbólico")
         snapshot = Path(tempfile.mkdtemp(prefix=f"project-{app_dir.name}-", dir=self.context.paths.state_dir))
         try:
-            for name in _MANAGED_PROJECT_ITEMS:
+            for name in MANAGED_PROJECT_ITEMS:
                 source = app_dir / name
                 destination = snapshot / name
                 if source.is_symlink():
@@ -234,7 +207,7 @@ class ApplicationExecutor:
         if app_dir.is_symlink():
             raise RollbackError(f"{app_dir.name}: se rechaza restaurar sobre un enlace simbólico")
         app_dir.mkdir(parents=True, exist_ok=True)
-        for name in _MANAGED_PROJECT_ITEMS:
+        for name in MANAGED_PROJECT_ITEMS:
             destination = app_dir / name
             source = snapshot / name
             if destination.is_symlink():
@@ -382,10 +355,10 @@ class ApplicationExecutor:
         )
         self._restore_secret(*secret_snapshot)
 
-    def _new_apply_transaction(self, operation_id: str, plan: ApplicationPlan) -> _ApplyTransaction:
+    def _new_apply_transaction(self, operation_id: str, plan: ApplicationPlan) -> ApplyTransaction:
         app_id = plan.app_id
         app_dir = Path(self.config["local_root"]) / app_id
-        return _ApplyTransaction(
+        return ApplyTransaction(
             operation_id=operation_id,
             plan=plan,
             installed=self.state.installed_application(app_id),
@@ -397,7 +370,7 @@ class ApplicationExecutor:
             project_snapshot=self._snapshot_project(app_dir),
         )
 
-    def _precheck_apply(self, transaction: _ApplyTransaction) -> None:
+    def _precheck_apply(self, transaction: ApplyTransaction) -> None:
         app_id = transaction.plan.app_id
         self.state.step(transaction.operation_id, app_id, "precheck", "running")
         self._check_ports(app_id)
@@ -407,7 +380,7 @@ class ApplicationExecutor:
         }
         self.state.step(transaction.operation_id, app_id, "precheck", "succeeded")
 
-    def _create_safety_backup(self, transaction: _ApplyTransaction) -> None:
+    def _create_safety_backup(self, transaction: ApplyTransaction) -> None:
         plan = transaction.plan
         module = self.catalog.get(plan.app_id)
         if not (
@@ -428,7 +401,7 @@ class ApplicationExecutor:
             str(transaction.safety_backup["backup_id"]),
         )
 
-    def _configure_apply(self, transaction: _ApplyTransaction) -> None:
+    def _configure_apply(self, transaction: ApplyTransaction) -> None:
         plan = transaction.plan
         self.state.step(transaction.operation_id, plan.app_id, "configure", "running")
         app_dir, paths, uses_nas = self._configure(plan.app_id, plan.target_version)
@@ -437,7 +410,7 @@ class ApplicationExecutor:
         transaction.uses_nas = uses_nas
         self.state.step(transaction.operation_id, plan.app_id, "configure", "succeeded")
 
-    def _run_apply_hook(self, transaction: _ApplyTransaction, hook: str) -> None:
+    def _run_apply_hook(self, transaction: ApplyTransaction, hook: str) -> None:
         self.hooks.run(
             transaction.plan.app_id,
             hook,
@@ -446,14 +419,14 @@ class ApplicationExecutor:
             storage_paths=transaction.storage_paths,
         )
 
-    def _run_pre_apply_hooks(self, transaction: _ApplyTransaction) -> None:
+    def _run_pre_apply_hooks(self, transaction: ApplyTransaction) -> None:
         self._run_apply_hook(transaction, "pre_apply")
         if transaction.plan.action == "install":
             self._run_apply_hook(transaction, "pre_install")
         elif transaction.plan.action in {"upgrade", "downgrade"}:
             self._run_apply_hook(transaction, "pre_upgrade")
 
-    def _deploy_apply(self, transaction: _ApplyTransaction) -> None:
+    def _deploy_apply(self, transaction: ApplyTransaction) -> None:
         plan = transaction.plan
         self.state.step(transaction.operation_id, plan.app_id, "pull", "running")
         self.pull(plan.app_id, plan.target_version)
@@ -466,7 +439,7 @@ class ApplicationExecutor:
         )
         self.state.step(transaction.operation_id, plan.app_id, "deploy", "succeeded")
 
-    def _healthcheck_apply(self, transaction: _ApplyTransaction) -> None:
+    def _healthcheck_apply(self, transaction: ApplyTransaction) -> None:
         plan = transaction.plan
         self.state.step(transaction.operation_id, plan.app_id, "healthcheck", "running")
         self.health.wait(
@@ -474,14 +447,14 @@ class ApplicationExecutor:
         )
         self.state.step(transaction.operation_id, plan.app_id, "healthcheck", "succeeded")
 
-    def _run_post_apply_hooks(self, transaction: _ApplyTransaction) -> None:
+    def _run_post_apply_hooks(self, transaction: ApplyTransaction) -> None:
         if transaction.plan.action == "install":
             self._run_apply_hook(transaction, "post_install")
         elif transaction.plan.action in {"upgrade", "downgrade"}:
             self._run_apply_hook(transaction, "post_upgrade")
         self._run_apply_hook(transaction, "post_apply")
 
-    def _commit_apply(self, transaction: _ApplyTransaction) -> None:
+    def _commit_apply(self, transaction: ApplyTransaction) -> None:
         plan = transaction.plan
         module = self.catalog.get(plan.app_id)
         self.state.step(transaction.operation_id, plan.app_id, "commit", "running")
@@ -503,18 +476,23 @@ class ApplicationExecutor:
         )
         self.state.step(transaction.operation_id, plan.app_id, "commit", "succeeded")
 
-    def _execute_apply_transaction(self, transaction: _ApplyTransaction) -> None:
-        self._precheck_apply(transaction)
-        self._create_safety_backup(transaction)
-        self._configure_apply(transaction)
-        self._run_pre_apply_hooks(transaction)
-        self._deploy_apply(transaction)
-        self._healthcheck_apply(transaction)
-        self._run_post_apply_hooks(transaction)
-        self._commit_apply(transaction)
+    def _execute_apply_transaction(self, transaction: ApplyTransaction) -> None:
+        run_apply_pipeline(
+            transaction,
+            (
+                self._precheck_apply,
+                self._create_safety_backup,
+                self._configure_apply,
+                self._run_pre_apply_hooks,
+                self._deploy_apply,
+                self._healthcheck_apply,
+                self._run_post_apply_hooks,
+                self._commit_apply,
+            ),
+        )
 
     def _record_rollback_step(
-        self, transaction: _ApplyTransaction, status: str, detail: str = ""
+        self, transaction: ApplyTransaction, status: str, detail: str = ""
     ) -> None:
         try:
             self.state.step(
@@ -528,7 +506,7 @@ class ApplicationExecutor:
                     secondary,
                 )
 
-    def _restore_safety_backup(self, transaction: _ApplyTransaction) -> None:
+    def _restore_safety_backup(self, transaction: ApplyTransaction) -> None:
         if not transaction.safety_backup or not transaction.installed:
             return
         app_id = transaction.plan.app_id
@@ -542,9 +520,9 @@ class ApplicationExecutor:
             self.hooks.run(
                 app_id,
                 "restore",
-                version=transaction.installed["version"],
+                version=transaction.installed.version,
                 app_dir=transaction.app_dir,
-                storage_paths=transaction.installed["storage_paths"],
+                storage_paths=dict(transaction.installed.storage_paths),
                 timeout=86400,
                 restore_source=payload,
                 restore_snapshot_root=snapshot_root,
@@ -552,7 +530,7 @@ class ApplicationExecutor:
         finally:
             shutil.rmtree(materialized_root, ignore_errors=True)
 
-    def _restart_previous_deployment(self, transaction: _ApplyTransaction) -> None:
+    def _restart_previous_deployment(self, transaction: ApplyTransaction) -> None:
         if not transaction.installed:
             self._cleanup_new_storage(transaction.storage_existence)
             self._restore_project(
@@ -568,12 +546,12 @@ class ApplicationExecutor:
         self.health.wait(
             transaction.plan.app_id,
             transaction.app_dir,
-            transaction.installed["version"],
-            transaction.installed["storage_paths"],
+            transaction.installed.version,
+            dict(transaction.installed.storage_paths),
         )
 
     def _rollback_apply(
-        self, transaction: _ApplyTransaction, primary_error: BaseException
+        self, transaction: ApplyTransaction, primary_error: BaseException
     ) -> None:
         self._record_rollback_step(transaction, "running", str(primary_error))
         try:

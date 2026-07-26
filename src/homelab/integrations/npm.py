@@ -7,6 +7,7 @@ from typing import cast
 import httpx
 
 from ..errors import CommandError
+from ..logging import LoggerPort
 from ..types import JsonObject, JsonValue
 from .dto import NpmCertificate, NpmDnsProvider, NpmProxyHost, require_object
 from .http import HttpClient
@@ -25,7 +26,7 @@ class ProxyHostRequest:
 
 
 class NpmClient:
-    def __init__(self, base_url: str = "http://127.0.0.1:81/api", logger: object | None = None) -> None:
+    def __init__(self, base_url: str = "http://127.0.0.1:81/api", logger: LoggerPort | None = None) -> None:
         self.http = HttpClient(base_url=base_url, timeout=240, logger=logger)
         self.token = ""
 

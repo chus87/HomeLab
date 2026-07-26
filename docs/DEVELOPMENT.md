@@ -17,12 +17,16 @@ make supply-chain
 make clean
 ```
 
-La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, limpieza del árbol, cobertura Python mínima del 60 %, CLI limpia y simulación local/híbrida de todos los módulos. Consulta [Estrategia de pruebas](TESTING.md) para la matriz de inyección de fallos, Compose, systemd, NAS y restauración. ShellCheck, Ruff, Mypy y yamllint se ejecutan cuando están instalados; en CI se instalan antes de `make validate`.
+La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, limpieza del árbol, cobertura combinada de líneas y ramas mínima del 100 %, CLI limpia y simulación local/híbrida de todos los módulos. Consulta [Estrategia de pruebas](TESTING.md) para la matriz de inyección de fallos, Compose, systemd, NAS y restauración. ShellCheck, Ruff, Mypy y yamllint se ejecutan cuando están instalados; en CI se instalan antes de `make validate`.
 
 ## Arquitectura del código
 
 - `src/homelab/`: núcleo Python.
-- `src/homelab/cli_parser.py`: definición de argumentos.
+- `src/homelab/command_registry.py`: fuente única del parser, categorías, ayuda, documentación y autocompletado; el menú conserva temporalmente un registro de invocaciones.
+- `src/homelab/cli_parser.py`: parser generado desde el registro.
+- `src/homelab/application.py` y `composition.py`: fachada y raíz de composición.
+- `src/homelab/use_cases/`: peticiones y resultados tipados reutilizados por CLI y TUI.
+- `src/homelab/prompts.py` y `presentation.py`: puertos de entrada y presentadores.
 - `src/homelab/db/migrations/`: migraciones SQLite incrementales.
 - `apps/`: módulos declarativos.
 - `lib/`: API Bash estable para hooks y backup/restore.

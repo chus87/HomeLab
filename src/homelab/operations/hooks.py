@@ -109,7 +109,8 @@ class HookExecutor:
             backup_external_file=backup_external_file,
             config_override=config_override,
         )
-        for attempt in range(1, 4):
+        attempt = 1
+        while True:
             result = self.runner.run(
                 [str(path)],
                 env=environment,
@@ -122,5 +123,6 @@ class HookExecutor:
                 return
             if result.returncode == 20 and attempt < 3:
                 time.sleep(attempt * 5)
+                attempt += 1
                 continue
             raise CommandError(f"{app_id}/{hook} terminó con código {result.returncode}: {result.stderr.strip()}", retryable=result.returncode == 20)

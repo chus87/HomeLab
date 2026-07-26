@@ -23,6 +23,7 @@ from .storage import StorageManager
 from .types import JsonObject
 from .ui import Ui
 from .versions import VersionLockStore
+from .application import HomelabApplication
 
 
 class Runtime:
@@ -113,6 +114,12 @@ class Runtime:
     def restore(self) -> RestoreManager:
         return self._services.restore
 
+    @cached_property
+    def application(self) -> HomelabApplication:
+        from .composition import build_application
+
+        return build_application(self)
+
     def close(self) -> None:
         state = self.__dict__.get("state")
         if isinstance(state, StateStore):
@@ -123,6 +130,7 @@ class Runtime:
         if "version_lock" in self.__dict__:
             self.version_lock.load()
         self.__dict__.pop("_services", None)
+        self.__dict__.pop("application", None)
 
     def _ensure_app_defaults(self, config: JsonObject) -> JsonObject:
         raw_apps = config.setdefault("apps", {})

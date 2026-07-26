@@ -69,7 +69,7 @@ def write_checksums(root: Path) -> None:
         for relative, path in sorted(files.items())
     ]
     checksum_file = root / "SHA256SUMS"
-    checksum_file.write_text("\n".join(entries) + "\n", encoding="utf-8")
+    checksum_file.write_text("\n".join(entries) + ("\n" if entries else ""), encoding="utf-8")
     os.chmod(checksum_file, 0o600)
 
 

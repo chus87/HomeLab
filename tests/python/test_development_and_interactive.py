@@ -9,6 +9,7 @@ import pytest
 
 from homelab.commands import development, interactive
 from homelab.errors import CommandError, ValidationError
+from homelab.prompts import ScriptedPrompt
 from homelab.runner import CommandResult
 
 
@@ -135,111 +136,141 @@ def menu_runtime(tmp_path: Path):
 def test_guided_installation_orchestrates_selected_steps(tmp_path: Path, monkeypatch) -> None:
     rt = menu_runtime(tmp_path)
     calls: list[str] = []
-    for name in (
-        "cmd_doctor",
-        "detect_network",
-        "cmd_storage",
-        "configure_backup",
-        "cmd_apps",
-        "cmd_versions",
-        "configure_domains",
-        "cmd_plan",
-        "cmd_apply",
-        "cmd_timers",
-    ):
-        monkeypatch.setattr(interactive, name, lambda *_args, _name=name, **_kwargs: calls.append(_name))
-    answers = iter([True, True, True, True])
-    monkeypatch.setattr(interactive, "confirm", lambda *_args, **_kwargs: next(answers))
-    interactive.cmd_guided(rt, argparse.Namespace())
+    methods = (
+        "doctor",
+        "administration",
+        "network",
+        "storage",
+        "backup_configuration",
+        "applications",
+        "optional_features",
+        "versions",
+        "domains",
+        "plan",
+        "apply",
+        "timers",
+    )
+    for name in methods:
+        if name == "doctor":
+            monkeypatch.setattr(
+                interactive.InteractiveActions,
+                name,
+                lambda _self, *, preflight, _name=name: calls.append(
+                    f"{_name}:{'preflight' if preflight else 'full'}"
+                ),
+            )
+        elif name == "domains":
+            monkeypatch.setattr(
+                interactive.InteractiveActions,
+                name,
+                lambda _self, *, configure, _name=name: calls.append(_name),
+            )
+        else:
+            monkeypatch.setattr(
+                interactive.InteractiveActions,
+                name,
+                lambda _self, _name=name: calls.append(_name),
+            )
+    port = ScriptedPrompt([True, True, True, True])
+    interactive.GuidedInstaller(rt, port).run()
     assert calls == [
-        "cmd_doctor",
-        "detect_network",
-        "cmd_storage",
-        "configure_backup",
-        "cmd_apps",
-        "cmd_versions",
-        "configure_domains",
-        "cmd_plan",
-        "cmd_apply",
-        "cmd_timers",
+        "doctor:preflight",
+        "administration",
+        "network",
+        "storage",
+        "backup_configuration",
+        "applications",
+        "optional_features",
+        "versions",
+        "domains",
+        "plan",
+        "apply",
+        "timers",
+        "doctor:full",
     ]
 
 
 @pytest.mark.parametrize(
-    ("choice", "expected"),
+    ("choice", "method"),
     [
-        ("1", "cmd_doctor"),
-        ("3", "cmd_storage"),
-        ("4", "cmd_apps"),
-        ("5", "cmd_versions"),
-        ("6", "cmd_domains"),
-        ("7", "cmd_plan"),
-        ("8", "cmd_apply"),
-        ("9", "cmd_start"),
-        ("10", "cmd_stop"),
-        ("11", "cmd_pull"),
-        ("12", "cmd_backup"),
-        ("13", "cmd_timers"),
-        ("14", "cmd_doctor"),
-        ("15", "cmd_catalog"),
-        ("16", "configure_backup"),
-        ("18", "cmd_self"),
-        ("A", "cmd_guided"),
+        ("1", "doctor"),
+        ("3", "storage"),
+        ("4", "applications"),
+        ("5", "versions"),
+        ("6", "domains"),
+        ("7", "plan"),
+        ("8", "apply"),
+        ("9", "start"),
+        ("10", "stop"),
+        ("11", "pull"),
+        ("12", "backup"),
+        ("13", "timers"),
+        ("14", "doctor"),
+        ("15", "catalog"),
+        ("16", "backup_configuration"),
+        ("18", "runtime_action"),
+        ("19", "status"),
+        ("20", "operations"),
+        ("21", "configuration"),
+        ("22", "nas"),
     ],
 )
-def test_main_menu_dispatches_each_action(
-    tmp_path: Path, monkeypatch, choice: str, expected: str
+def test_main_menu_dispatches_each_legacy_action(
+    tmp_path: Path, monkeypatch, choice: str, method: str
 ) -> None:
     rt = menu_runtime(tmp_path)
     calls: list[str] = []
-    names = {
-        "cmd_doctor",
-        "cmd_storage",
-        "cmd_apps",
-        "cmd_versions",
-        "cmd_domains",
-        "cmd_plan",
-        "cmd_apply",
-        "cmd_start",
-        "cmd_stop",
-        "cmd_pull",
-        "cmd_backup",
-        "cmd_timers",
-        "cmd_catalog",
-        "configure_backup",
-        "cmd_self",
-        "cmd_guided",
-    }
-    for name in names:
-        monkeypatch.setattr(
-            interactive,
-            name,
-            lambda *_args, _name=name, **_kwargs: calls.append(_name),
-        )
-    values = iter([choice, "Q"])
-    monkeypatch.setattr("builtins.input", lambda _label="": next(values))
-    monkeypatch.setattr(interactive.sys.stdin, "isatty", lambda: False)
-    assert interactive.main_menu(rt) == 0
-    assert expected in calls
+
+    def record(name):
+        def action(_self, *args, **kwargs):
+            calls.append(name)
+        return action
+
+    monkeypatch.setattr(interactive.InteractiveActions, method, record(method))
+    port = ScriptedPrompt([choice, "Q"])
+    assert interactive.main_menu(rt, port) == 0
+    assert calls == [method]
 
 
-def test_main_menu_restore_invalid_and_error_paths(tmp_path: Path, monkeypatch) -> None:
+def test_main_menu_guided_categories_invalid_and_errors(tmp_path: Path, monkeypatch) -> None:
     rt = menu_runtime(tmp_path)
-    restored: list[tuple[str, str]] = []
+    calls: list[str] = []
     monkeypatch.setattr(
-        interactive,
-        "cmd_restore",
-        lambda _runtime, values: restored.append((values.app_id, values.source)),
+        interactive.GuidedInstaller,
+        "run",
+        lambda _self: calls.append("guided") or 0,
     )
-    values = iter(["17", "demo", "/backup", "?", "Q"])
-    monkeypatch.setattr("builtins.input", lambda _label="": next(values))
-    monkeypatch.setattr(interactive.sys.stdin, "isatty", lambda: False)
-    interactive.main_menu(rt)
-    assert restored == [("demo", "/backup")]
+    port = ScriptedPrompt(["A", "?", "Q"])
+    assert interactive.main_menu(rt, port) == 0
+    assert calls == ["guided"]
     assert ("warning", "Opción no válida") in rt.ui.messages
 
-    monkeypatch.setattr(interactive, "cmd_plan", lambda *_args: (_ for _ in ()).throw(CommandError("fallo")))
-    values = iter(["7", "Q"])
-    monkeypatch.setattr("builtins.input", lambda _label="": next(values))
-    interactive.main_menu(rt)
+    def fail(_self):
+        raise CommandError("fallo")
+
+    monkeypatch.setattr(interactive.InteractiveActions, "plan", fail)
+    port = ScriptedPrompt(["7", "Q"])
+    interactive.main_menu(rt, port)
     assert ("error", "fallo") in rt.ui.messages
+
+
+def test_main_menu_category_navigation_and_restore_validation(tmp_path: Path, monkeypatch) -> None:
+    rt = menu_runtime(tmp_path)
+    calls: list[str] = []
+    monkeypatch.setattr(
+        interactive.InteractiveActions,
+        "doctor",
+        lambda _self, *, preflight: calls.append("doctor"),
+    )
+    # First category is interfaces/installation ordering-dependent; select the
+    # diagnostics category by deriving its actual index.
+    categories = tuple(dict.fromkeys(item.category for item in interactive._MENU_ACTIONS))
+    index = categories.index("diagnóstico") + 1
+    port = ScriptedPrompt([f"C{index}", "1", "V", "Q"])
+    interactive.main_menu(rt, port)
+    assert calls == ["doctor"]
+
+    actions = interactive.InteractiveActions(rt, ScriptedPrompt(["", "/backup"]))
+    with pytest.raises(ValidationError, match="aplicación y origen"):
+        actions.restore()
+

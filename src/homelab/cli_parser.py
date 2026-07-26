@@ -3,109 +3,80 @@ from __future__ import annotations
 import argparse
 
 from . import __version__
+from .command_registry import command_specs, grouped_commands
+from .errors import ErrorCode, HomelabError
+
+
+class ArgumentParsingError(HomelabError):
+    pass
+
+
+class HomelabArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise ArgumentParsingError(
+            f"Argumentos no válidos: {message}",
+            exit_code=2,
+            code=ErrorCode.VALIDATION_FAILED,
+            hint=f"Consulta `{self.prog} --help`.",
+            suggested_command=f"{self.prog} --help",
+        )
+
+    def format_help(self) -> str:
+        base = super().format_help().rstrip()
+        if self.prog != "homelab":
+            return base + "\n"
+        lines = [base, "", "Comandos por categoría:"]
+        for category, specs in grouped_commands().items():
+            lines.append(f"\n  {category.value.upper()}")
+            width = max(len(spec.name) for spec in specs)
+            for spec in specs:
+                flags: list[str] = []
+                if spec.modifies_system:
+                    flags.append("modifica")
+                if spec.requires_root:
+                    flags.append("privilegios")
+                suffix = f" [{', '.join(flags)}]" if flags else ""
+                lines.append(f"    {spec.name.ljust(width)}  {spec.description}{suffix}")
+        lines.extend(
+            (
+                "",
+                "Consulta `homelab COMANDO --help` para argumentos, valores predeterminados y ejemplos.",
+                "Los comandos de lectura, ayuda, validación y diagnóstico no exigen root.",
+            )
+        )
+        return "\n".join(lines) + "\n"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="homelab", description="Instalador modular de aplicaciones domésticas")
-    parser.add_argument("--config")
-    parser.add_argument("--non-interactive", action="store_true")
-    parser.add_argument("--yes", "-y", action="store_true")
-    parser.add_argument("--json", action="store_true")
-    parser.add_argument("--dry-run", action="store_true")
+    parser = HomelabArgumentParser(
+        prog="homelab",
+        description="Instalador modular de aplicaciones domésticas",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--config", help="Ruta alternativa de configuración")
+    parser.add_argument("--non-interactive", action="store_true", help="Desactiva preguntas")
+    parser.add_argument("--yes", "-y", action="store_true", help="Confirma acciones compatibles")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="Emite una única respuesta JSON estable")
+    output.add_argument("--json-lines", action="store_true", help="Emite eventos JSON Lines")
+    parser.add_argument("--dry-run", action="store_true", help="Simula cambios compatibles")
     parser.add_argument("--allow-insecure-permissions", action="store_true")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--version", action="version", version=__version__)
-    sub = parser.add_subparsers(dest="command")
-    sub.add_parser("menu")
-    sub.add_parser("guided")
-    plan = sub.add_parser("plan")
-    plan.add_argument("--save", metavar="PATH", help="Guarda el plan con sus precondiciones")
-    apply = sub.add_parser("apply")
-    apply.add_argument("--plan", metavar="PATH", help="Aplica un plan guardado")
-    apply.add_argument("--resume", nargs="?", const="latest", metavar="OPERATION_ID", help="Reanuda una operación fallida")
-    apps = sub.add_parser("apps").add_subparsers(dest="apps_action")
-    apps.add_parser("select")
-    apps.add_parser("list")
-    apps.add_parser("enabled")
-    for action in ("enable", "disable"):
-        item = apps.add_parser(action)
-        item.add_argument("app_ids", nargs="+")
-    app_features = apps.add_parser("features")
-    app_features.add_argument("app_id")
-    app_feature = apps.add_parser("feature")
-    app_feature.add_argument("app_id")
-    app_feature.add_argument("feature")
-    app_feature.add_argument("state", choices=["enable", "disable"])
-    versions = sub.add_parser("versions").add_subparsers(dest="versions_action")
-    for action in ("list", "check", "refresh", "select"):
-        versions.add_parser(action)
-    version_set = versions.add_parser("set")
-    version_set.add_argument("app_id")
-    version_set.add_argument("version")
-    sub.add_parser("storage")
-    domains = sub.add_parser("domains")
-    domains.add_argument("--configure", action="store_true")
-    sub.add_parser("pull")
-    sub.add_parser("start")
-    sub.add_parser("stop")
-    backup = sub.add_parser("backup")
-    backup.add_argument("app_id", nargs="?")
-    backup.add_argument("--init", dest="backup_init", action="store_true", help="Inicializa explícitamente el repositorio Restic")
-    restore = sub.add_parser("restore")
-    restore.add_argument("app_id")
-    restore.add_argument("source")
-    restore.add_argument("--verify-only", action="store_true")
-    doctor = sub.add_parser("doctor", aliases=["status"])
-    doctor.add_argument("mode", nargs="?", choices=["preflight", "full"], default="full")
-    sub.add_parser("timers")
-    operations = sub.add_parser("operations", help="Historial, reanudación y rollback")
-    operation_sub = operations.add_subparsers(dest="operations_action")
-    operation_list = operation_sub.add_parser("list")
-    operation_list.add_argument("--limit", type=int, default=20)
-    operation_list.add_argument("--command", dest="operation_command")
-    operation_show = operation_sub.add_parser("show")
-    operation_show.add_argument("operation_id")
-    operation_resume = operation_sub.add_parser("resume")
-    operation_resume.add_argument("operation_id", nargs="?", default="latest")
-    operation_rollback = operation_sub.add_parser("rollback")
-    operation_rollback.add_argument("operation_id")
-    config = sub.add_parser("config").add_subparsers(dest="config_action")
-    config.add_parser("show")
-    config.add_parser("validate")
-    config_set = config.add_parser("set")
-    config_set.add_argument("key")
-    config_set.add_argument("value")
-    sub.add_parser("catalog")
-    validate = sub.add_parser("validate")
-    validate.add_argument("suite", nargs="?", choices=["fast", "integration", "all"], default="all")
-    validate_app = sub.add_parser("validate-app")
-    validate_app.add_argument("app_id")
-    test_app = sub.add_parser("test-app")
-    test_app.add_argument("app_id")
-    test_app.add_argument("mode", nargs="?", choices=["local", "hybrid"], default="local")
-    scaffold = sub.add_parser("scaffold")
-    scaffold.add_argument("app_id")
-    scaffold.add_argument("template", nargs="?", default="web-simple")
-    scaffold.add_argument("--name")
-    scaffold.add_argument("--description")
-    scaffold.add_argument("--category", default="other")
-    scaffold.add_argument("--homepage", default="https://example.invalid/")
-    scaffold.add_argument("--image")
-    scaffold.add_argument("--port", type=int)
-    scaffold.add_argument("--repository", default="")
-    scaffold.add_argument("--provider", choices=["static", "github_release", "github_tag"], default="static")
-    scaffold.add_argument("--recommended", default="0.1.0")
-    sub.add_parser("docs")
-    self_parser = sub.add_parser("self", aliases=["install-self"])
-    self_sub = self_parser.add_subparsers(dest="self_action")
-    for action in ("install", "update", "status", "rollback", "verify"):
-        self_sub.add_parser(action)
-    prune = self_sub.add_parser("prune")
-    prune.add_argument("--keep", type=int, default=3)
-    sub.add_parser("ip")
-    sub.add_parser("nas")
-    internal = sub.add_parser("internal")
-    internal.add_argument("internal_action", choices=["nas-watch", "duckdns-update"])
+    subparsers = parser.add_subparsers(dest="command", metavar="COMANDO", parser_class=HomelabArgumentParser)
+    for spec in command_specs(include_hidden=True):
+        command = subparsers.add_parser(
+            spec.name,
+            aliases=list(spec.aliases),
+            help=argparse.SUPPRESS if spec.hidden else spec.description,
+            description=spec.description,
+            formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+            epilog=(
+                "Ejemplos:\n  " + "\n  ".join(spec.examples)
+                if spec.examples
+                else None
+            ),
+        )
+        command.set_defaults(command_spec_name=spec.name)
+        spec.configure_parser(command)
     return parser
-
-

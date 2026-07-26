@@ -6,6 +6,7 @@ import socket
 import sqlite3
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import cast
@@ -33,6 +34,17 @@ from .repositories import (
     current_boot_id,
 )
 from .unit_of_work import TransactionManager, UnitOfWork
+
+
+
+@dataclass(frozen=True, slots=True)
+class RepositoryBundle:
+    applications: ApplicationsRepository
+    operations: OperationsRepository
+    backups: BackupsRepository
+    domains: DomainsRepository
+    nas: NasRepository
+    restic: ResticRepositories
 
 
 def now() -> str:
@@ -139,6 +151,22 @@ class StateStore:
         if self._restic is None:
             raise RuntimeError("StateStore no está abierto")
         return self._restic
+
+    @property
+    def repositories(self) -> RepositoryBundle:
+        """Typed repository boundary for new application services.
+
+        The dictionary-oriented methods below remain as compatibility adapters
+        and should not be used by new domain code.
+        """
+        return RepositoryBundle(
+            applications=self.applications_repository,
+            operations=self.operations_repository,
+            backups=self.backups_repository,
+            domains=self.domains_repository,
+            nas=self.nas_repository,
+            restic=self.restic_repository,
+        )
 
     def unit_of_work(self, *, immediate: bool = True) -> UnitOfWork:
         if self._transactions is None:
@@ -480,4 +508,4 @@ class StateStore:
         self.domains_repository.remove_proxy(app_id)
 
 
-__all__ = ["StateStore", "current_boot_id", "now", "process_alive"]
+__all__ = ["RepositoryBundle", "StateStore", "current_boot_id", "now", "process_alive"]

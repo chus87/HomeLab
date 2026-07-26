@@ -8,13 +8,14 @@ from typing import cast
 
 from ..atomic import atomic_write_text
 from ..errors import CommandError
+from ..logging import LoggerPort
 from ..types import JsonObject
 from .dto import GitHubRelease, require_object, require_object_list
 from .http import HttpClient
 
 
 class GitHubReleaseClient:
-    def __init__(self, cache_dir: Path, logger: object | None = None) -> None:
+    def __init__(self, cache_dir: Path, logger: LoggerPort | None = None) -> None:
         self.cache_dir = cache_dir / "github"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.logger = logger

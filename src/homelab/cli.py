@@ -1,133 +1,131 @@
 from __future__ import annotations
 
-import argparse
-import json
+import io
 import os
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from collections.abc import Sequence
-from pathlib import Path
 
-from .cli_parser import build_parser
-from .commands.catalog import cmd_apps, cmd_catalog, cmd_versions
+from .cli_dispatch import dispatch, internal_duckdns
+from .cli_parser import ArgumentParsingError, build_parser
+from .command_registry import command_spec
 from .commands.common import source_root
-from .commands.configuration import cmd_config, cmd_storage
 from .commands.development import run_development_command
-from .commands.interactive import cmd_guided, main_menu
-from .commands.lifecycle import (
-    cmd_apply,
-    cmd_backup,
-    cmd_doctor,
-    cmd_domains,
-    cmd_internal,
-    cmd_operations,
-    cmd_plan,
-    cmd_pull,
-    cmd_restore,
-    cmd_self,
-    cmd_start,
-    cmd_stop,
-    cmd_timers,
-)
 from .context import AppContext
-from .errors import HomelabError
-from .integrations import DuckDnsClient
+from .errors import ConflictError, ErrorCode, HomelabError
 from .runtime import Runtime
 from .ui import Ui
 
 __all__ = ["dispatch", "main"]
 
 
-def dispatch(runtime: Runtime, args: argparse.Namespace) -> int:
-    command = args.command or "menu"
-    handlers = {
-        "menu": lambda: main_menu(runtime),
-        "guided": lambda: cmd_guided(runtime, args),
-        "plan": lambda: cmd_plan(runtime, args),
-        "apply": lambda: cmd_apply(runtime, args),
-        "apps": lambda: cmd_apps(runtime, args),
-        "versions": lambda: cmd_versions(runtime, args),
-        "storage": lambda: cmd_storage(runtime, args),
-        "domains": lambda: cmd_domains(runtime, args),
-        "pull": lambda: cmd_pull(runtime, args),
-        "start": lambda: cmd_start(runtime, args),
-        "stop": lambda: cmd_stop(runtime, args),
-        "backup": lambda: cmd_backup(runtime, args),
-        "restore": lambda: cmd_restore(runtime, args),
-        "doctor": lambda: cmd_doctor(runtime, args),
-        "status": lambda: cmd_doctor(runtime, args),
-        "timers": lambda: cmd_timers(runtime, args),
-        "operations": lambda: cmd_operations(runtime, args),
-        "config": lambda: cmd_config(runtime, args),
-        "catalog": lambda: cmd_catalog(runtime, args),
-        "self": lambda: cmd_self(runtime, args),
-        "install-self": lambda: cmd_self(runtime, argparse.Namespace(self_action="install", keep=3)),
-        "ip": lambda: runtime.runner.run(
-            [str(runtime.context.source_root / "system/configure-ip.sh")],
-            capture=False,
-            timeout=3600,
-        ).returncode,
-        "nas": lambda: runtime.runner.run(
-            [str(runtime.context.source_root / "system/mount-nas.sh")],
-            capture=False,
-            timeout=3600,
-        ).returncode,
-        "internal": lambda: cmd_internal(runtime, args),
-    }
-    handler = handlers.get(command)
-    if handler is None:
-        raise RuntimeError(f"Comando sin handler: {command}")
-    return int(handler())
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
-    root = source_root()
+    try:
+        args = parser.parse_args(argv)
+    except ArgumentParsingError as exc:
+        values = tuple(argv) if argv is not None else tuple(sys.argv[1:])
+        structured = "--json" in values
+        json_lines = "--json-lines" in values
+        ui = Ui(json_output=structured, json_lines=json_lines, defer_structured=True)
+        if structured or json_lines:
+            ui.finalize_error(exc, command="argumentos")
+        else:
+            parser.print_usage(sys.stderr)
+            print(f"homelab: error: {exc}", file=sys.stderr)
+        return exc.exit_code
+    canonical_command = getattr(args, "command_spec_name", None) or args.command
+    if canonical_command is None:
+        if args.json or args.json_lines:
+            ui = Ui(json_output=args.json, json_lines=args.json_lines, defer_structured=True)
+            ui.json({"help": parser.format_help()})
+            ui.finalize_success(command="help", exit_code=0)
+            return 0
+        if args.non_interactive or not sys.stdin.isatty():
+            parser.print_help()
+            return 0
+        canonical_command = "menu"
+        args.command = "menu"
+        args.command_spec_name = "menu"
+
     context = AppContext.build(
-        root,
+        source_root(),
         config_override=args.config,
         dry_run=args.dry_run,
         non_interactive=args.non_interactive,
         assume_yes=args.yes,
         output_json=args.json,
+        output_json_lines=args.json_lines,
         allow_insecure_permissions=args.allow_insecure_permissions,
         verbose=args.verbose,
     )
-    root_duckdns = (
-        os.geteuid() == 0
-        and args.command == "internal"
-        and args.internal_action == "duckdns-update"
+    ui = Ui(
+        json_output=context.output_json,
+        json_lines=context.output_json_lines,
+        defer_structured=True,
     )
-    if os.geteuid() == 0 and not root_duckdns:
-        print("Ejecuta homelab como usuario normal, sin sudo.", file=sys.stderr)
-        return 1
-    ui = Ui(json_output=context.output_json)
-    if root_duckdns:
-        try:
-            config_path = Path(args.config) if args.config else Path("/root/.config/homelab/config.json")
-            data = json.loads(config_path.read_text(encoding="utf-8"))
-            base = str(data.get("duckdns", {}).get("base_domain", ""))
-            if base:
-                DuckDnsClient(Path("/etc/homelab/secrets/duckdns-token")).update(base)
-            return 0
-        except Exception as exc:
-            ui.error(str(exc))
-            return 1
-    development = {"validate", "validate-app", "test-app", "scaffold", "docs"}
+    root_internal = os.geteuid() == 0 and canonical_command == "internal"
+    spec = command_spec(canonical_command)
+    if os.geteuid() == 0 and not root_internal and spec is not None and spec.modifies_system:
+        error = ConflictError(
+            "Ejecuta los comandos que modifican el sistema como usuario normal, sin sudo.",
+            hint="El programa solicitará privilegios únicamente para los pasos que los necesiten.",
+        )
+        ui.error(str(error))
+        ui.finalize_error(error, command=canonical_command)
+        return error.exit_code
+    if root_internal and args.internal_action == "duckdns-update":
+        return internal_duckdns(args, ui)
+
+    runtime: Runtime | None = None
     try:
-        if args.command in development:
-            return run_development_command(context, args.command, args)
-        runtime = Runtime(context, ui)
-        try:
-            return dispatch(runtime, args)
-        finally:
-            runtime.close()
+        if canonical_command in {"validate", "validate-app", "test-app", "scaffold", "docs"}:
+            if context.output_json or context.output_json_lines:
+                stdout_buffer = io.StringIO()
+                stderr_buffer = io.StringIO()
+                with redirect_stdout(stdout_buffer), redirect_stderr(stderr_buffer):
+                    code = run_development_command(context, canonical_command, args)
+                ui.json(
+                    {
+                        "returncode": code,
+                        "stdout": stdout_buffer.getvalue(),
+                        "stderr": stderr_buffer.getvalue(),
+                    }
+                )
+            else:
+                code = run_development_command(context, canonical_command, args)
+        else:
+            runtime = Runtime(context, ui)
+            code = dispatch(runtime, args)
+        ui.finalize_success(command=canonical_command, exit_code=code)
+        return code
     except HomelabError as exc:
         ui.error(str(exc))
+        ui.finalize_error(exc, command=canonical_command)
         return exc.exit_code
     except KeyboardInterrupt:
-        ui.error("Operación interrumpida")
-        return 6
+        error = HomelabError(
+            "Operación interrumpida",
+            exit_code=6,
+            retryable=True,
+            code=ErrorCode.CANCELLED,
+            hint="Puedes reanudarla con `homelab operations resume latest` cuando sea seguro.",
+            suggested_command="homelab operations resume latest",
+        )
+        ui.error(str(error))
+        ui.finalize_error(error, command=canonical_command)
+        return error.exit_code
     except Exception as exc:
-        ui.error(f"Error no controlado: {type(exc).__name__}: {exc}")
-        return 1
+        error = HomelabError(
+            f"Error no controlado: {type(exc).__name__}: {exc}",
+            code=ErrorCode.INTERNAL_ERROR,
+            cause=f"{type(exc).__name__}: {exc}",
+            hint="Ejecuta `homelab doctor` y revisa los logs.",
+            suggested_command="homelab doctor",
+        )
+        ui.error(str(error))
+        ui.finalize_error(error, command=canonical_command)
+        return error.exit_code
+    finally:
+        if runtime is not None:
+            runtime.close()

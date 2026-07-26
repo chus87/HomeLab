@@ -542,7 +542,7 @@ class Catalog:
         edges: dict[str, set[str]] = defaultdict(set)
         for app_id in closure:
             for dependency in self.get(app_id).required_dependencies:
-                if dependency in closure and app_id not in edges[dependency]:
+                if app_id not in edges[dependency]:
                     edges[dependency].add(app_id)
                     indegree[app_id] += 1
 

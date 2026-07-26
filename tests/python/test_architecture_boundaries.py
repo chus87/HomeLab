@@ -9,7 +9,7 @@ from typing import cast
 
 import pytest
 
-from homelab.atomic import atomic_write_bytes, atomic_write_json, atomic_write_text
+from homelab.atomic import atomic_write_bytes, atomic_write_json, atomic_write_secret, atomic_write_text
 from homelab.catalog import Catalog
 from homelab.config import default_config
 from homelab.context import AppContext
@@ -332,6 +332,10 @@ def test_atomic_writes_replace_content_preserve_mode_and_reject_symlink(tmp_path
 
     atomic_write_bytes(target, b"bytes", mode=0o600)
     assert target.read_bytes() == b"bytes"
+
+    atomic_write_secret(target, "secreto")
+    assert target.read_text(encoding="utf-8") == "secreto"
+    assert target.stat().st_mode & 0o777 == 0o600
 
     link = tmp_path / "link"
     link.symlink_to(target)

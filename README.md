@@ -31,7 +31,7 @@ Ejecuta `homelab` como usuario normal, sin `sudo`.
 
 ## Características
 
-- Menú guiado y CLI no interactiva.
+- Menú por categorías, asistente reanudable, CLI no interactiva y TUI opcional.
 - Selección de aplicaciones y dependencias automáticas.
 - Versiones recomendadas, últimas versiones y lock por digest.
 - Estado operativo SQLite con WAL, migraciones, leases, historial, reanudación y rollback controlado.
@@ -63,7 +63,10 @@ homelab apply --plan ~/homelab-plan.json
 homelab operations list
 homelab backup
 homelab restore APP ORIGEN
+homelab status
 homelab doctor
+homelab autocomplete bash
+homelab tui
 homelab timers
 homelab self install
 ```
@@ -86,6 +89,11 @@ NAS/dockers/backups/                    backups, si existe NAS
 - [Primera instalación](docs/QUICKSTART.md)
 - [Manual de usuario](docs/USER-GUIDE.md)
 - [Referencia de comandos](docs/COMMAND-REFERENCE.md)
+- [Configuración](docs/CONFIGURATION.md)
+- [Salida JSON](docs/JSON-OUTPUT.md)
+- [Códigos de error](docs/ERROR-CODES.md)
+- [Asistente guiado](docs/GUIDED-INSTALLATION.md)
+- [TUI opcional](docs/TUI.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Planes e historial de operaciones](docs/OPERATIONS.md)
 - [Migración desde 3.1](docs/MIGRATION-3.1-TO-4.0.md)
@@ -105,11 +113,12 @@ NAS/dockers/backups/                    backups, si existe NAS
 
 ```bash
 make validate
+make mutation
 make supply-chain
 make package
 ```
 
-La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del árbol, locks con hashes, acciones fijadas por SHA, SBOM, cobertura de líneas y ramas con un umbral combinado progresivo del 70 %, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
+La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del árbol, locks con hashes, acciones fijadas por SHA, SBOM, cobertura de líneas y ramas con un umbral combinado del 100 %, pruebas de resiliencia y simulaciones local/híbrida de los ocho módulos. Cuando están disponibles, también valida Compose y las unidades systemd con sus herramientas nativas.
 
 ## Limitación
 

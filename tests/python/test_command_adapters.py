@@ -14,6 +14,7 @@ from homelab.config import default_config
 from homelab.errors import ConfigurationError, ValidationError
 from homelab.models import AdminSettings, HomelabSettings, InstalledApplication
 from homelab.runner import CommandResult
+from homelab.use_cases import ConfigurationSessionUseCase, ConfigurationUseCase
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -168,6 +169,20 @@ def make_runtime(tmp_path: Path, *, output_json: bool = False, non_interactive: 
 
     runtime.reload = reload_runtime
     runtime.config_store = MutableConfigStore(runtime)
+
+    def save_settings(updated):
+        runtime.settings = updated
+        runtime.config = updated.to_mapping()
+
+    runtime.application = SimpleNamespace(
+        configuration_session=ConfigurationSessionUseCase(
+            ConfigurationUseCase(catalog),
+            settings_provider=lambda: runtime.settings,
+            save_settings=save_settings,
+            reload_runtime=reload_runtime,
+            validate_current=lambda: None,
+        )
+    )
     return runtime
 
 

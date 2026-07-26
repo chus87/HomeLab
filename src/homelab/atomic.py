@@ -53,3 +53,14 @@ def atomic_write_json(
 ) -> None:
     content = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     atomic_write_text(path, content, mode=mode)
+
+
+def atomic_write_secret(
+    path: Path,
+    content: str | bytes,
+    *,
+    encoding: str = "utf-8",
+) -> None:
+    """Write a secret atomically with owner-only permissions."""
+    payload = content.encode(encoding) if isinstance(content, str) else content
+    atomic_write_bytes(path, payload, mode=0o600)

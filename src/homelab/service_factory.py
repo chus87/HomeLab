@@ -6,6 +6,7 @@ from .catalog import Catalog
 from .context import AppContext
 from .db import StateStore
 from .models import HomelabSettings
+from .logging import LoggerPort
 from .models.configuration import settings_to_json
 from .operations.backup import BackupManager
 from .operations.health import HealthChecker
@@ -32,7 +33,7 @@ def build_apply_services(
     state: OperationRepository,
     runner: CommandRunner,
     docker: ContainerRuntime,
-    logger: object | None = None,
+    logger: LoggerPort | None = None,
 ) -> tuple[ApplyStorage, ApplyHooks, ApplyHealth, ApplyBackup]:
     """Construye los servicios de aplicación desde una instantánea inmutable.
 
@@ -65,7 +66,7 @@ def build_runtime_services(
     state: StateStore,
     runner: CommandRunner,
     docker: ContainerRuntime,
-    logger: object | None = None,
+    logger: LoggerPort | None = None,
 ) -> RuntimeServices:
     storage, hooks, health, backup = build_apply_services(
         context,

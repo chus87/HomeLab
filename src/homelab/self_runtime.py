@@ -45,8 +45,6 @@ class RuntimeManager:
         candidate = path.absolute()
         if candidate.parent != releases:
             raise CommandError(f"Se rechaza una ruta fuera del directorio de releases: {candidate}")
-        if candidate.name in {"", ".", ".."}:
-            raise CommandError(f"Nombre de release no seguro: {candidate.name!r}")
         if candidate.name.startswith(".") and not allow_staged:
             raise CommandError(f"Se rechaza una release temporal: {candidate}")
         return candidate

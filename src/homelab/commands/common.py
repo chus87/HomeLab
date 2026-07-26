@@ -10,6 +10,7 @@ from ..context import AppContext
 from ..errors import ConfigurationError, ValidationError
 from ..integrations import GitHubReleaseClient
 from ..runtime import Runtime
+from ..prompts import ConsolePrompt, NonInteractivePrompt, PromptPort
 from ..use_cases import CatalogUseCase, ConfigurationUseCase, parse_network
 from ..versions import normalize_version
 
@@ -25,24 +26,19 @@ def source_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
-def confirm(context: AppContext, prompt: str, default: bool = False) -> bool:
-    if context.assume_yes:
-        return True
+def prompt_port(context: AppContext) -> PromptPort:
     if context.non_interactive or not sys.stdin.isatty():
-        return default
-    suffix = "[S/n]" if default else "[s/N]"
-    answer = input(f"{prompt} {suffix}: ").strip().lower()
-    if not answer:
-        return default
-    return answer in {"s", "si", "sí", "y", "yes"}
+        return NonInteractivePrompt(assume_yes=context.assume_yes)
+    return ConsolePrompt(input_func=input, secret_func=getpass.getpass)
+
+
+def confirm(context: AppContext, prompt: str, default: bool = False) -> bool:
+    return prompt_port(context).confirm(prompt, default)
 
 
 def prompt(context: AppContext, text: str, default: str = "", *, secret: bool = False) -> str:
-    if context.non_interactive or not sys.stdin.isatty():
-        return default
-    label = f"{text} [{default}]" if default else text
-    value = getpass.getpass(label + ": ") if secret else input(label + ": ")
-    return value.strip() or default
+    port = prompt_port(context)
+    return port.secret(text) if secret else port.text(text, default)
 
 
 def valid_email(value: str) -> bool:
@@ -74,29 +70,21 @@ def detect_network(runtime: Runtime) -> None:
     detection = parse_network(route.stdout, addresses)
     if not detection.server_ip:
         return
-    use_case = ConfigurationUseCase(runtime.catalog)
-    runtime.config_store.update_settings(
-        lambda settings: use_case.set_network(settings, detection)
-    )
-    reload_runtime(runtime)
+    runtime.application.configuration_session.set_network(detection)
 
 
-def ensure_admin(runtime: Runtime) -> None:
+def ensure_admin(runtime: Runtime, port: PromptPort | None = None) -> None:
     email = runtime.settings.admin.email
     while not valid_email(email):
         if runtime.context.non_interactive:
             raise ConfigurationError("Configura un correo administrativo real")
-        email = prompt(runtime.context, "Correo administrativo", email).lower()
+        email = (port.text("Correo administrativo", email) if port else prompt(runtime.context, "Correo administrativo", email)).lower()
         if not valid_email(email):
             runtime.ui.warning("Introduce un correo real; no se admiten direcciones de ejemplo")
-    user = prompt(runtime.context, "Usuario administrativo", runtime.settings.admin.user)
+    user = port.text("Usuario administrativo", runtime.settings.admin.user) if port else prompt(runtime.context, "Usuario administrativo", runtime.settings.admin.user)
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", user):
         raise ValidationError("Usuario administrativo no válido")
-    use_case = ConfigurationUseCase(runtime.catalog)
-    runtime.config_store.update_settings(
-        lambda settings: use_case.set_admin(settings, user=user, email=email)
-    )
-    reload_runtime(runtime)
+    runtime.application.configuration_session.set_admin(user=user, email=email)
 
 
 def parse_selection(value: str, maximum: int) -> set[int] | None:

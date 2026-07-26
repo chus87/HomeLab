@@ -18,14 +18,14 @@ make supply-chain
 
 ## Umbral de cobertura
 
-La cobertura combinada mínima global es del **70 %**, con cobertura de ramas activada. No se utiliza como sustituto de pruebas significativas: las operaciones destructivas y de recuperación deben tener escenarios de éxito, fallo y rollback aunque el porcentaje global ya se cumpla.
+La cobertura combinada mínima global es del **100 %**, con cobertura de ramas activada. No se utiliza como sustituto de pruebas significativas: las operaciones destructivas y de recuperación deben tener escenarios de éxito, fallo y rollback aunque el porcentaje global ya se cumpla.
 
 Las áreas de mayor riesgo son:
 
-- `operations/apply.py`;
+- `operations/apply/executor.py`;
 - `operations/backup.py`;
 - `operations/restore.py`;
-- `operations/domains.py`;
+- `operations/domains/manager.py`;
 - `operations/history.py`;
 - `planning/planner.py`;
 - `storage.py`;
@@ -35,7 +35,9 @@ Las áreas de mayor riesgo son:
 
 ## Pruebas de mutación
 
-`pyproject.toml` incluye una configuración inicial de Mutmut limitada al núcleo crítico: migraciones, validación, unidad de trabajo y planificación. El objetivo inicial es detectar al menos el 80 % de las mutaciones no equivalentes antes de ampliar el alcance a rollback, retención, checksums e integraciones. Las mutaciones sobrevivientes deben convertirse en pruebas de comportamiento o documentarse como equivalentes; nunca se corrigen alterando la funcionalidad para satisfacer la herramienta.
+`make mutation` ejecuta `tools/run_mutations.py`, un runner determinista sin dependencias externas. La campaña base aplica 30 mutaciones reales sobre migraciones, validación, unidad de trabajo y planificación, restaura cada fuente incluso cuando falla pytest y exige que no sobreviva ninguna mutación. El objetivo obligatorio es un **mutation score del 100 % en esa campaña crítica**.
+
+`pyproject.toml` conserva además la configuración de Mutmut para campañas ampliadas cuando la herramienta esté instalada. Las mutaciones sobrevivientes deben convertirse en pruebas de comportamiento o documentarse como equivalentes; nunca se corrigen alterando la funcionalidad para satisfacer la herramienta.
 
 ## Pruebas de resiliencia
 

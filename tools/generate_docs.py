@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from homelab.command_registry import render_command_reference
 
 
 def load_active_modules() -> list[tuple[int, dict[str, Any], dict[str, Any]]]:
@@ -118,9 +122,13 @@ def render_catalog(
 
 
 def main() -> int:
-    destination = ROOT / "docs" / "APPLICATIONS.md"
-    destination.write_text(render_catalog(load_active_modules()), encoding="utf-8")
-    print(destination)
+    destinations = {
+        ROOT / "docs" / "APPLICATIONS.md": render_catalog(load_active_modules()),
+        ROOT / "docs" / "COMMAND-REFERENCE.md": render_command_reference(),
+    }
+    for destination, content in destinations.items():
+        destination.write_text(content, encoding="utf-8")
+        print(destination)
     return 0
 
 

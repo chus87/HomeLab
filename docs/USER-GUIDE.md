@@ -21,20 +21,21 @@ homelab --non-interactive --yes plan
 homelab --non-interactive --yes apply
 ```
 
-Usa `--dry-run` para ver comandos sin aplicarlos y `--json` para salida procesable.
+Usa `--dry-run` para ver comandos sin aplicarlos, `--json` para un documento procesable y `--json-lines` para eventos independientes.
 
 ## Flujo recomendado
 
-1. `homelab doctor preflight`
-2. `homelab ip`
-3. `homelab nas` o seleccionar almacenamiento local
-4. `homelab apps select`
-5. `homelab versions select`
-6. `homelab domains --configure`
-7. `homelab plan --save ~/homelab-plan.json`
-8. `homelab apply --plan ~/homelab-plan.json`
-9. `homelab timers`
-10. `homelab doctor`
+1. `homelab status`
+2. `homelab doctor preflight`
+3. `homelab ip`
+4. `homelab nas` o seleccionar almacenamiento local
+5. `homelab apps select`
+6. `homelab versions select`
+7. `homelab domains --configure`
+8. `homelab plan --save ~/homelab-plan.json`
+9. `homelab apply --plan ~/homelab-plan.json`
+10. `homelab timers`
+11. `homelab doctor`
 
 ## Estado, historial y reanudación
 
@@ -102,3 +103,11 @@ Valores predeterminados:
 - Actualización de Ubuntu: domingo a las 04:00, con backup previo y reinicio solo cuando Ubuntu lo requiere.
 - Vigilancia del NAS: periódica.
 - DuckDNS: periódica cuando está activado.
+
+## Configuración avanzada
+
+`homelab config` permite leer, modificar, restaurar, comparar, validar, editar, exportar e importar. Consulta [Configuración](CONFIGURATION.md) para el tipado estricto y el modo `--dry-run`.
+
+## TUI opcional
+
+Instala el extra `tui` y ejecuta `homelab tui`. La carcasa actual ofrece navegación y estado general; el controlador reutilizable ya cubre diagnóstico, aplicaciones, planes, operaciones, backups, dominios, runtime y configuración, pero todavía faltan pantallas Textual especializadas para ejecutar visualmente todas esas acciones.

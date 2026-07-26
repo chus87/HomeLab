@@ -19,6 +19,9 @@ dependencies = [
 homelab-python = "homelab.cli:main"
 
 [project.optional-dependencies]
+tui = [
+  "textual>=0.80,<8",
+]
 quality = [
   "bandit==1.9.4",
   "mypy==2.3.0",
@@ -63,7 +66,7 @@ parallel = false
 show_missing = true
 skip_covered = true
 precision = 1
-fail_under = 85
+fail_under = 100
 exclude_also = [
   "if TYPE_CHECKING:",
   "raise NotImplementedError",

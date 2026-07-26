@@ -19,7 +19,16 @@ from homelab.models import (
     PlanPreconditions,
     StorageChange,
 )
-from homelab.use_cases import ApplyResult, BackupResult, OperationsResult, PlanResult, StartResult
+from homelab.use_cases import (
+    ApplyResult,
+    BackupResult,
+    DoctorResult,
+    DomainsResult,
+    OperationsResult,
+    PlanResult,
+    RuntimeResult,
+    StartResult,
+)
 
 
 class Ui:
@@ -113,16 +122,15 @@ def test_plan_presenters_human_and_json(monkeypatch, tmp_path: Path) -> None:
             assert request.save_to == tmp_path / "plan.json"
             return result
 
-    monkeypatch.setattr(lifecycle, "Planner", lambda *_args: object())
-    monkeypatch.setattr(lifecycle, "PlanUseCase", UseCase)
-
     rt = runtime()
+    rt.application = SimpleNamespace(plan=UseCase(None))
     assert lifecycle.cmd_plan(rt, ns(save=str(tmp_path / "plan.json"))) == 0
     assert rt.ui.tables[-1][1][0][:4] == ("demo", "upgrade", "1.0", "2.0")
     assert ("warning", "demo: revisar") in rt.ui.messages
     assert ("print", "Plan: plan-1") in rt.ui.messages
 
     rt = runtime(output_json=True)
+    rt.application = SimpleNamespace(plan=UseCase(None))
     lifecycle.cmd_plan(rt, ns(save=str(tmp_path / "plan.json")))
     assert rt.ui.json_values[-1]["saved_to"] == str(tmp_path / "plan.json")
 
@@ -154,9 +162,11 @@ def test_apply_resume_normal_and_cancellation(monkeypatch) -> None:
     rt.context.assume_yes = True
     monkeypatch.setattr(lifecycle, "detect_network", lambda _runtime: None)
     monkeypatch.setattr(lifecycle, "ensure_admin", lambda _runtime: None)
-    monkeypatch.setattr(lifecycle, "Planner", lambda *_args: SimpleNamespace(build=plan))
     fake = Apply([ApplyResult("op-applied", False)])
     monkeypatch.setattr(lifecycle, "_apply_use_case", lambda _runtime: fake)
+    rt.application = SimpleNamespace(
+        plan=SimpleNamespace(execute=lambda _request: PlanResult(plan(), plan().as_dict())),
+    )
     lifecycle.cmd_apply(rt, ns(resume=None, plan=None))
     assert fake.requests[0].plan == plan()
     assert rt.ui.messages[-1] == ("ok", "Plan aplicado correctamente: op-applied")
@@ -211,75 +221,63 @@ def test_doctor_domains_timers_and_self_commands(monkeypatch, tmp_path: Path) ->
         Finding("error", "NAS", "ausente"),
     )
 
-    class Doctor:
-        def __init__(self, *_args) -> None:
-            pass
+    class DoctorUseCase:
+        def execute(self, request):
+            assert request.preflight is True
+            return DoctorResult(2, findings)
 
-        def run(self, *, preflight):
-            assert preflight is True
-            return 2, findings
-
-    monkeypatch.setattr(lifecycle, "Doctor", Doctor)
     rt = runtime()
+    rt.application = SimpleNamespace(doctor=DoctorUseCase())
     assert lifecycle.cmd_doctor(rt, ns(mode="preflight")) == 2
     assert {kind for kind, _message in rt.ui.messages} >= {"ok", "warning", "error"}
     rt = runtime(output_json=True)
+    rt.application = SimpleNamespace(doctor=DoctorUseCase())
     lifecycle.cmd_doctor(rt, ns(mode="preflight"))
     assert rt.ui.json_values[-1]["exit_code"] == 2
 
     applied: list[str] = []
     rt = runtime()
     rt.context.non_interactive = False
-    rt.state = SimpleNamespace(installed_application=lambda app_id: app_id == "nginx-proxy-manager")
     monkeypatch.setattr(lifecycle, "configure_domains", lambda _runtime: applied.append("configured"))
-    monkeypatch.setattr(
-        lifecycle,
-        "_domain_manager",
-        lambda _runtime: SimpleNamespace(apply=lambda: applied.append("applied")),
-    )
-    lifecycle.cmd_domains(rt, ns(configure=False))
-    assert applied == ["configured", "applied"]
+
+    class DomainsUseCase:
+        def execute(self):
+            applied.append("applied")
+            return DomainsResult(True)
 
     installs: list[str] = []
 
-    class Manager:
-        def __init__(self, *_args) -> None:
-            pass
+    class RuntimeUseCases:
+        def install_timers(self):
+            installs.extend(("runtime", "systemd"))
+            return RuntimeResult("timers", installed_path=tmp_path / "release")
 
-        def install(self):
-            installs.append("runtime")
-            return tmp_path / "release"
+        def execute(self, action, *, keep=3):
+            if action == "install":
+                installs.append("runtime")
+                return RuntimeResult(action, installed_path=tmp_path / "release")
+            if action == "status":
+                return RuntimeResult(action, status={"current": "/release", "previous": "no disponible", "binary": "/bin/homelab"})
+            if action in {"rollback", "verify"}:
+                installs.append(action)
+                return RuntimeResult(action)
+            if action == "prune":
+                installs.append(f"prune-{keep}")
+                return RuntimeResult(action)
+            raise ValueError(action)
 
-        def status(self):
-            return {"current": "/release", "previous": "no disponible", "binary": "/bin/homelab"}
-
-        def rollback(self):
-            installs.append("rollback")
-
-        def verify(self):
-            installs.append("verify")
-
-        def prune(self, keep):
-            installs.append(f"prune-{keep}")
-
-    class Systemd:
-        def __init__(self, *_args) -> None:
-            pass
-
-        def install_all(self):
-            installs.append("systemd")
-
-    monkeypatch.setattr(lifecycle, "RuntimeManager", Manager)
-    monkeypatch.setattr(lifecycle, "SystemdInstaller", Systemd)
+    rt.application = SimpleNamespace(domains=DomainsUseCase(), runtime=RuntimeUseCases())
+    lifecycle.cmd_domains(rt, ns(configure=False))
+    assert applied == ["configured", "applied"]
     lifecycle.cmd_timers(rt, ns())
-    lifecycle.cmd_self(rt, ns(self_action="install"))
-    lifecycle.cmd_self(rt, ns(self_action="status"))
-    lifecycle.cmd_self(rt, ns(self_action="rollback"))
-    lifecycle.cmd_self(rt, ns(self_action="verify"))
+    lifecycle.cmd_self(rt, ns(self_action="install", keep=3))
+    lifecycle.cmd_self(rt, ns(self_action="status", keep=3))
+    lifecycle.cmd_self(rt, ns(self_action="rollback", keep=3))
+    lifecycle.cmd_self(rt, ns(self_action="verify", keep=3))
     lifecycle.cmd_self(rt, ns(self_action="prune", keep=2))
     assert installs == ["runtime", "systemd", "runtime", "rollback", "verify", "prune-2"]
     with pytest.raises(ValidationError, match="desconocido"):
-        lifecycle.cmd_self(rt, ns(self_action="otro"))
+        lifecycle.cmd_self(rt, ns(self_action="otro", keep=3))
 
 
 def test_operations_presenters_confirmations_and_unknown(monkeypatch) -> None:

@@ -8,8 +8,17 @@ import sys
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Protocol
 
 from .types import JsonObject
+
+class LoggerPort(Protocol):
+    def debug(self, message: str, *args: object) -> None: ...
+    def info(self, message: str, *args: object) -> None: ...
+    def warning(self, message: str, *args: object) -> None: ...
+    def error(self, message: str, *args: object) -> None: ...
+    def exception(self, message: str, *args: object) -> None: ...
+
 
 _SECRET_KEY = r"(?:access[_-]?token|refresh[_-]?token|api[_-]?key|token|password|passwd|secret|authorization)"
 _SECRET_PATTERNS = (

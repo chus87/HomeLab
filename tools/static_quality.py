@@ -20,8 +20,11 @@ MAX_COMPLEXITY = 25
 ALLOWED_BASE_EXCEPTION = {
     Path("src/homelab/runner.py"),
     Path("src/homelab/operations/apply.py"),
+    Path("src/homelab/operations/apply/executor.py"),
     Path("src/homelab/operations/backup.py"),
     Path("src/homelab/operations/domains.py"),
+    Path("src/homelab/operations/domains/manager.py"),
+    Path("src/homelab/process_execution.py"),
     Path("src/homelab/operations/history.py"),
     Path("src/homelab/operations/restore.py"),
     Path("src/homelab/db/connection.py"),

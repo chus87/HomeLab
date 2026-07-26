@@ -6,6 +6,7 @@ from homelab.catalog import Catalog
 from homelab.config import default_config
 from homelab.context import AppContext
 from homelab.db import StateStore
+from homelab.models import InstalledApplication
 from homelab.planning import Planner
 from homelab.runner import CommandRunner
 from homelab.storage import StorageManager
@@ -50,3 +51,23 @@ def test_planner_adds_required_dependencies(tmp_path: Path, monkeypatch) -> None
         plan = Planner(catalog, config, state, lock, storage).build()
     ids = [item.app_id for item in plan.applications]
     assert "immich" in ids and "nginx-proxy-manager" in ids
+
+
+def test_planner_action_distinguishes_version_direction_checksum_and_enabled_state() -> None:
+    current = InstalledApplication(
+        app_id="demo",
+        version="2.0.0",
+        enabled=True,
+        uses_nas=False,
+        module_schema=4,
+        module_checksum="expected",
+        storage_paths={},
+        image_lock=(),
+        installed_at=None,
+        updated_at=None,
+    )
+    assert Planner._action(current, "3.0.0", "expected") == "upgrade"
+    assert Planner._action(current, "1.0.0", "expected") == "downgrade"
+    assert Planner._action(current, "2.0.0", "different") == "reconfigure"
+    assert Planner._action(current, "2.0.0", "expected") == "unchanged"
+

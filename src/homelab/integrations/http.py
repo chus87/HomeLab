@@ -8,13 +8,13 @@ from typing import cast
 import httpx
 
 from ..errors import CommandError
-from ..logging import redact
+from ..logging import LoggerPort, redact
 from ..types import JsonObject, JsonValue
 from .dto import require_object, require_object_list
 
 
 class HttpClient:
-    def __init__(self, *, base_url: str = "", timeout: float = 30.0, logger: object | None = None) -> None:
+    def __init__(self, *, base_url: str = "", timeout: float = 30.0, logger: LoggerPort | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.logger = logger
@@ -41,8 +41,8 @@ class HttpClient:
         retries: int = 2,
         expected: tuple[int, ...] = (200,),
     ) -> "httpx.Response":
-        last_error: Exception | None = None
-        for attempt in range(retries + 1):
+        attempt = 0
+        while True:
             try:
                 response = self.client.request(
                     method,
@@ -53,9 +53,9 @@ class HttpClient:
                     params=params,
                 )
             except httpx.HTTPError as exc:
-                last_error = exc
                 if attempt < retries:
                     time.sleep(min(2**attempt, 5))
+                    attempt += 1
                     continue
                 raise CommandError(
                     redact(f"Error HTTP en {self.base_url}{path}: {exc}"),
@@ -63,15 +63,14 @@ class HttpClient:
                 ) from exc
             if response.status_code in expected:
                 return response
-            if response.status_code == 429 or response.status_code >= 500:
-                if attempt < retries:
-                    delay = response.headers.get("Retry-After")
-                    time.sleep(float(delay) if delay and delay.isdigit() else min(2**attempt, 5))
-                    continue
+            if (response.status_code == 429 or response.status_code >= 500) and attempt < retries:
+                delay = response.headers.get("Retry-After")
+                time.sleep(float(delay) if delay and delay.isdigit() else min(2**attempt, 5))
+                attempt += 1
+                continue
             detail = redact(response.text[:1000])
             location = redact(f"{self.base_url}{path}")
             raise CommandError(f"HTTP {response.status_code} en {location}: {detail}")
-        raise CommandError(f"Error HTTP: {last_error}")
 
     def get_json(self, path: str, **kwargs: object) -> JsonValue:
         response = self.request("GET", path, **kwargs)

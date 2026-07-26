@@ -6,6 +6,11 @@
 - [Manual](MANUAL.md)
 - [Guía de usuario](USER-GUIDE.md)
 - [Referencia de comandos](COMMAND-REFERENCE.md)
+- [Configuración](CONFIGURATION.md)
+- [Salida JSON](JSON-OUTPUT.md)
+- [Códigos de error](ERROR-CODES.md)
+- [Asistente guiado](GUIDED-INSTALLATION.md)
+- [TUI opcional](TUI.md)
 - [Solución de problemas](TROUBLESHOOTING.md)
 
 ## Operación
@@ -23,6 +28,10 @@
 - [Estrategia de pruebas](TESTING.md)
 - [Contrato de módulos](MODULE-SPEC.md)
 - [Añadir aplicaciones](ADDING-APPLICATION.md)
+- [Añadir un caso de uso](ADDING-USE-CASE.md)
+- [Añadir un comando](ADDING-COMMAND.md)
+- [Añadir una integración](ADDING-INTEGRATION.md)
+- [Añadir una pantalla TUI](ADDING-TUI-SCREEN.md)
 - [Catálogo generado](APPLICATIONS.md)
 
 ## Releases

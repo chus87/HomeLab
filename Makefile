@@ -67,7 +67,7 @@ test-unit: syntax
 	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider tests/python
 
 test-coverage: syntax
-	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$$tmp/.coverage" PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-branch --cov-report=term-missing --cov-report=xml:"$$tmp/coverage.xml" --cov-report=json:"$$tmp/coverage.json" --cov-report=html:"$$tmp/htmlcov" --cov-fail-under=85 tests/python
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 COVERAGE_FILE="$$tmp/.coverage" PYTHONPATH=src:. python3 -m pytest -q -p no:cacheprovider --cov=homelab --cov-branch --cov-report=term-missing --cov-report=xml:"$$tmp/coverage.xml" --cov-report=json:"$$tmp/coverage.json" --cov-report=html:"$$tmp/htmlcov" --cov-fail-under=100 tests/python
 
 # Regresiones de operaciones destructivas, rollback y reanudación.
 test-resilience: syntax
@@ -88,8 +88,8 @@ validate: lint supply-chain
 validate-local: lint-available supply-chain
 	./tests/validate.sh all
 
-mutation: quality-tools
-	mutmut run
+mutation:
+	@tmp=$$(mktemp); trap 'rm -f "$$tmp"' EXIT; PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. python3 tools/run_mutations.py --report "$$tmp"; python3 -c 'import json,sys; data=json.load(open(sys.argv[1], encoding="utf-8")); print(f"Mutation score: {data[\"score_percent\"]:.2f}% ({data[\"killed\"]}/{data[\"total\"]})")' "$$tmp"
 
 # `test` es deliberadamente estricto.
 test: validate

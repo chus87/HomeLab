@@ -26,26 +26,33 @@ from ..use_cases import (
     OperationsUseCase,
     PlanRequest,
     PlanUseCase,
+    DoctorRequest,
     load_saved_plan,
 )
 from .common import confirm, detect_network, ensure_admin, reload_runtime
 from .configuration import configure_domains
 
 
-def cmd_plan(runtime: Runtime, args: argparse.Namespace) -> int:
-    planner = Planner(
-        runtime.catalog, runtime.config, runtime.state, runtime.version_lock, runtime.storage
+def _structured(runtime: Runtime) -> bool:
+    context = runtime.context
+    return bool(
+        getattr(context, "output_json", False)
+        or getattr(context, "output_json_lines", False)
     )
+
+
+def cmd_plan(runtime: Runtime, args: argparse.Namespace) -> int:
     save_value = getattr(args, "save", None)
     save_to = Path(save_value).expanduser() if save_value else None
-    result = PlanUseCase(planner).execute(PlanRequest(save_to=save_to))
+    use_case = runtime.application.plan
+    result = use_case.execute(PlanRequest(save_to=save_to))
     data = dict(result.data)
     if result.saved_to is not None:
-        if runtime.context.output_json:
+        if _structured(runtime):
             data["saved_to"] = str(result.saved_to)
         else:
             runtime.ui.ok(f"Plan guardado: {result.saved_to}")
-    if runtime.context.output_json:
+    if _structured(runtime):
         runtime.ui.json(data)
     else:
         rows = []
@@ -75,35 +82,13 @@ def cmd_plan(runtime: Runtime, args: argparse.Namespace) -> int:
 
 
 def build_executor(runtime: Runtime) -> ApplicationExecutor:
-    return ApplicationExecutor(
-        runtime.context,
-        runtime.config_store,
-        runtime.config,
-        runtime.catalog,
-        runtime.state,
-        runtime.version_lock,
-        runtime.runner,
-        runtime.docker,
-        runtime.storage,
-        runtime.hooks,
-        runtime.health,
-        runtime.backup,
-        runtime.logger,
-    )
+    """Compatibility helper delegated to the application composition root."""
+    return runtime.application.executor_factory()
 
 
 def _operation_coordinator(runtime: Runtime) -> OperationCoordinator:
-    return OperationCoordinator(
-        catalog=runtime.catalog,
-        state=runtime.state,
-        version_lock=runtime.version_lock,
-        config_store=runtime.config_store,
-        config_provider=lambda: runtime.config,
-        storage_provider=lambda: runtime.storage,
-        executor_factory=lambda: build_executor(runtime),
-        restore_provider=lambda: runtime.restore,
-        reload_runtime=lambda: reload_runtime(runtime),
-    )
+    """Compatibility helper delegated to the application composition root."""
+    return runtime.application.apply.coordinator
 
 
 def _load_saved_plan(path: str) -> ExecutionPlan:
@@ -113,62 +98,19 @@ def _load_saved_plan(path: str) -> ExecutionPlan:
 
 
 def _domain_manager(runtime: Runtime) -> DomainManager:
-    return DomainManager(
-        runtime.context,
-        runtime.config_store,
-        runtime.config,
-        runtime.catalog,
-        runtime.state,
-        runtime.docker,
-        runtime.secrets,
-        runtime.hooks,
-        runtime.backup,
-        runtime.logger,
-    )
+    return runtime.application.domain_manager_factory()
 
 
 def _lifecycle_use_case(runtime: Runtime) -> LifecycleUseCase:
-    return LifecycleUseCase(
-        catalog=runtime.catalog,
-        settings_provider=lambda: runtime.settings,
-        config_provider=lambda: runtime.config,
-        state=runtime.state,
-        executor_factory=lambda: build_executor(runtime),
-        version_selector=runtime.version_lock,
-        storage=runtime.storage,
-        backup=runtime.backup,
-        restore=runtime.restore,
-        maintenance=runtime.maintenance,
-    )
+    return runtime.application.lifecycle
 
 
 def _post_apply(runtime: Runtime) -> None:
-    if (
-        any(
-            item.get("domain") and item.get("access") != "none"
-            for item in runtime.config["apps"].values()
-        )
-        and runtime.state.installed_application("nginx-proxy-manager")
-    ):
-        _domain_manager(runtime).apply()
-    CredentialExporter(
-        runtime.context.paths.credentials_file,
-        runtime.context.paths.user,
-        runtime.config,
-        runtime.catalog,
-        runtime.state,
-        runtime.secrets,
-    ).write()
+    runtime.application.apply.post_apply()
 
 
 def _apply_use_case(runtime: Runtime) -> ApplyUseCase:
-    return ApplyUseCase(
-        coordinator=_operation_coordinator(runtime),
-        executor_factory=lambda: build_executor(runtime),
-        maintenance=runtime.maintenance,
-        reload_runtime=lambda: reload_runtime(runtime),
-        post_apply=lambda: _post_apply(runtime),
-    )
+    return runtime.application.apply
 
 
 def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
@@ -179,7 +121,9 @@ def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
         ):
             raise CancelledError()
         result = _apply_use_case(runtime).execute(ApplyRequest(resume_operation_id=resume))
-        if result.operation_id is None:
+        if _structured(runtime):
+            runtime.ui.json({"operation_id": result.operation_id, "resumed": True})
+        elif result.operation_id is None:
             runtime.ui.ok("La operación no tiene aplicaciones pendientes")
         else:
             runtime.ui.ok(f"Operación reanudada correctamente: {result.operation_id}")
@@ -189,37 +133,43 @@ def cmd_apply(runtime: Runtime, args: argparse.Namespace) -> int:
     ensure_admin(runtime)
     if not runtime.settings.storage.pinned:
         storage = runtime.storage.configure_automatic()
-        use_case = ConfigurationUseCase(runtime.catalog)
-        runtime.config_store.update_settings(
-            lambda settings: use_case.set_storage(settings, storage)
-        )
-        reload_runtime(runtime)
+        runtime.application.configuration_session.set_storage(storage)
     saved_plan = getattr(args, "plan", None)
-    planner = Planner(
-        runtime.catalog, runtime.config, runtime.state, runtime.version_lock, runtime.storage
+    plan = (
+        _load_saved_plan(saved_plan)
+        if saved_plan
+        else runtime.application.plan.execute(PlanRequest()).plan
     )
-    plan = _load_saved_plan(saved_plan) if saved_plan else planner.build()
     if not runtime.context.assume_yes and not confirm(runtime.context, "¿Aplicar el plan?", False):
         raise CancelledError()
     result = _apply_use_case(runtime).execute(ApplyRequest(plan=plan))
-    runtime.ui.ok(f"Plan aplicado correctamente: {result.operation_id}")
+    if _structured(runtime):
+        runtime.ui.json({"operation_id": result.operation_id, "resumed": False})
+    else:
+        runtime.ui.ok(f"Plan aplicado correctamente: {result.operation_id}")
     return 0
 
 
 def cmd_pull(runtime: Runtime, _args: argparse.Namespace) -> int:
-    _lifecycle_use_case(runtime).pull()
+    selected = _lifecycle_use_case(runtime).pull()
+    if _structured(runtime):
+        runtime.ui.json({"pulled": list(selected)})
     return 0
 
 
 def cmd_start(runtime: Runtime, _args: argparse.Namespace) -> int:
     result = _lifecycle_use_case(runtime).start()
+    if _structured(runtime):
+        runtime.ui.json({"started": list(result.started), "skipped_nas": list(result.skipped_nas)})
     for app_id in result.skipped_nas:
         runtime.ui.warning(f"{app_id}: no se arranca porque el NAS no está disponible")
     return 0
 
 
 def cmd_stop(runtime: Runtime, _args: argparse.Namespace) -> int:
-    _lifecycle_use_case(runtime).stop()
+    stopped = _lifecycle_use_case(runtime).stop()
+    if _structured(runtime):
+        runtime.ui.json({"stopped": list(stopped)})
     return 0
 
 
@@ -229,7 +179,7 @@ def cmd_backup(runtime: Runtime, args: argparse.Namespace) -> int:
         initialize=getattr(args, "backup_init", False),
     )
     if result.initialized is not None:
-        if runtime.context.output_json:
+        if _structured(runtime):
             runtime.ui.json(result.initialized)
         else:
             runtime.ui.ok(
@@ -237,8 +187,13 @@ def cmd_backup(runtime: Runtime, args: argparse.Namespace) -> int:
                 f"({result.initialized['repository_id']})"
             )
         return 0
-    for app_id, backup in result.backups:
-        runtime.ui.ok(f"Backup de {app_id}: {backup['path']}")
+    if _structured(runtime):
+        runtime.ui.json(
+            {"backups": [{"app_id": app_id, "result": backup} for app_id, backup in result.backups]}
+        )
+    else:
+        for app_id, backup in result.backups:
+            runtime.ui.ok(f"Backup de {app_id}: {backup['path']}")
     return 0
 
 
@@ -248,15 +203,110 @@ def cmd_restore(runtime: Runtime, args: argparse.Namespace) -> int:
         args.source,
         verify_only=args.verify_only,
     )
-    runtime.ui.ok("Backup verificado" if args.verify_only else "Restauración completada")
+    if _structured(runtime):
+        runtime.ui.json(
+            {"app_id": args.app_id, "source": args.source, "verified_only": args.verify_only}
+        )
+    else:
+        runtime.ui.ok("Backup verificado" if args.verify_only else "Restauración completada")
+    return 0
+
+
+def cmd_status(runtime: Runtime, args: argparse.Namespace) -> int:
+    result = runtime.application.status.execute(operation_limit=getattr(args, "limit", 5))
+    data = {
+        "configuration_valid": result.configuration_valid,
+        "docker_available": result.docker_available,
+        "nas": {"available": result.nas_available, "detail": result.nas_detail},
+        "runtime": result.runtime,
+        "applications": [
+            {
+                "app_id": item.app_id,
+                "version": item.version,
+                "enabled": item.enabled,
+                "state": item.state.value,
+                "health": item.health,
+                "update_available": item.update_available,
+                "target_version": item.target_version,
+                "last_backup": item.last_backup,
+            }
+            for item in result.applications
+        ],
+        "recent_operations": [
+            {
+                "operation_id": item.operation_id,
+                "command": item.command,
+                "status": item.status,
+                "started_at": item.started_at,
+                "current_app": item.current_app,
+                "current_step": item.current_step,
+            }
+            for item in result.recent_operations
+        ],
+        "last_backup": result.last_backup,
+        "overdue_backups": list(result.overdue_backups),
+        "interrupted_operations": list(result.interrupted_operations),
+    }
+    if runtime.context.output_json or runtime.context.output_json_lines:
+        runtime.ui.json(data)
+        for warning in result.warnings:
+            runtime.ui.warning(warning)
+    else:
+        runtime.ui.header("ESTADO GENERAL")
+        runtime.ui.table(
+            ["Componente", "Estado", "Detalle"],
+            [
+                ("Configuración", "válida" if result.configuration_valid else "error", "homelab config validate"),
+                ("Docker", "disponible" if result.docker_available else "no disponible", ""),
+                ("NAS", "disponible" if result.nas_available else "no disponible", result.nas_detail),
+                ("Runtime", result.runtime.get("current", "no disponible"), result.runtime.get("previous", "")),
+                ("Último backup", result.last_backup or "no disponible", ", ".join(result.overdue_backups) or "sin atrasos"),
+            ],
+        )
+        runtime.ui.table(
+            ["Aplicación", "Versión", "Estado", "Salud", "Actualización"],
+            [
+                (
+                    item.app_id,
+                    item.version,
+                    item.state.value,
+                    item.health,
+                    item.target_version if item.update_available else "—",
+                )
+                for item in result.applications
+            ],
+        )
+        if result.recent_operations:
+            runtime.ui.table(
+                ["Operación", "Comando", "Estado", "Inicio", "Paso"],
+                [
+                    (item.operation_id, item.command, item.status, item.started_at, item.current_step or "—")
+                    for item in result.recent_operations
+                ],
+            )
+        for warning in result.warnings:
+            runtime.ui.warning(warning)
+    if not result.configuration_valid:
+        return 3
+    if not result.ok:
+        return 2
     return 0
 
 
 def cmd_doctor(runtime: Runtime, args: argparse.Namespace) -> int:
-    doctor = Doctor(runtime.context, runtime.config, runtime.lock_data, runtime.catalog, runtime.state, runtime.runner, runtime.docker, runtime.storage)
-    code, findings = doctor.run(preflight=args.mode == "preflight")
-    if runtime.context.output_json:
-        runtime.ui.json({"exit_code": code, "findings": [{"level": finding.level, "name": finding.name, "detail": finding.detail} for finding in findings]})
+    result = runtime.application.doctor.execute(DoctorRequest(preflight=args.mode == "preflight"))
+    code = result.exit_code
+    findings = result.findings
+    if _structured(runtime):
+        runtime.ui.json(
+            {
+                "exit_code": code,
+                "findings": [
+                    {"level": item.level, "name": item.name, "detail": item.detail}
+                    for item in findings
+                ],
+            }
+        )
     else:
         for finding in findings:
             if finding.level == "ok":
@@ -265,54 +315,62 @@ def cmd_doctor(runtime: Runtime, args: argparse.Namespace) -> int:
                 runtime.ui.warning(f"{finding.name}: {finding.detail}")
             else:
                 runtime.ui.error(f"{finding.name}: {finding.detail}")
-        runtime.ui.print(f"\nResumen: {sum(x.level == 'error' for x in findings)} errores, {sum(x.level == 'warning' for x in findings)} avisos")
+        runtime.ui.print(
+            f"\nResumen: {sum(x.level == 'error' for x in findings)} errores, "
+            f"{sum(x.level == 'warning' for x in findings)} avisos"
+        )
     return code
 
 
 def cmd_domains(runtime: Runtime, args: argparse.Namespace) -> int:
     if args.configure or not runtime.context.non_interactive:
         configure_domains(runtime)
-    if runtime.state.installed_application("nginx-proxy-manager"):
-        with runtime.maintenance(3600):
-            _domain_manager(runtime).apply()
+    applied = runtime.application.domains.execute().applied
+    if _structured(runtime):
+        runtime.ui.json({"applied": applied})
     return 0
 
 
 def cmd_timers(runtime: Runtime, _args: argparse.Namespace) -> int:
-    RuntimeManager(runtime.context, runtime.runner).install()
-    SystemdInstaller(runtime.context, runtime.config, runtime.runner).install_all()
-    runtime.ui.ok("Servicios y temporizadores instalados")
+    result = runtime.application.runtime.install_timers()
+    installed_path = result.installed_path
+    if _structured(runtime):
+        runtime.ui.json({"installed_path": str(installed_path) if installed_path else None})
+    else:
+        runtime.ui.ok("Servicios y temporizadores instalados")
     return 0
 
 
 def cmd_self(runtime: Runtime, args: argparse.Namespace) -> int:
-    manager = RuntimeManager(runtime.context, runtime.runner)
     action = args.self_action or "status"
-    if action in {"install", "update"}:
-        path = manager.install()
+    try:
+        result = runtime.application.runtime.execute(action, keep=args.keep)
+        status = result.status
+        path = result.installed_path
+    except ValueError as exc:
+        raise ValidationError(f"Subcomando self desconocido: {action}") from exc
+
+    if _structured(runtime):
+        runtime.ui.json(
+            {
+                "action": action,
+                "status": status,
+                "installed_path": str(path) if path else None,
+            }
+        )
+    elif action == "status" and status is not None:
+        runtime.ui.table(["Elemento", "Ruta"], status.items())
+    elif action in {"install", "update"}:
         runtime.ui.ok(f"Runtime instalado: {path}")
-    elif action == "status":
-        runtime.ui.json(manager.status()) if runtime.context.output_json else runtime.ui.table(["Elemento", "Ruta"], manager.status().items())
     elif action == "rollback":
-        manager.rollback()
         runtime.ui.ok("Runtime anterior activado")
     elif action == "verify":
-        manager.verify()
         runtime.ui.ok("Runtime válido")
-    elif action == "prune":
-        manager.prune(args.keep)
-    else:
-        raise ValidationError(f"Subcomando self desconocido: {action}")
     return 0
 
 
 def _operations_use_case(runtime: Runtime) -> OperationsUseCase:
-    return OperationsUseCase(
-        state=runtime.state,
-        coordinator=_operation_coordinator(runtime),
-        maintenance=runtime.maintenance,
-        reload_runtime=lambda: reload_runtime(runtime),
-    )
+    return runtime.application.operations
 
 
 def _confirm_operations_action(runtime: Runtime, action: str) -> None:
@@ -328,7 +386,7 @@ def _confirm_operations_action(runtime: Runtime, action: str) -> None:
 
 
 def _present_operations_list(runtime: Runtime, result) -> None:
-    if runtime.context.output_json:
+    if _structured(runtime):
         runtime.ui.json([record.as_dict() for record in result.records])
         return
     runtime.ui.table(
@@ -349,7 +407,7 @@ def _present_operations_list(runtime: Runtime, result) -> None:
 
 def _present_operation_detail(runtime: Runtime, result) -> None:
     assert result.record is not None
-    if runtime.context.output_json:
+    if _structured(runtime):
         runtime.ui.json(
             {
                 "operation": result.record.as_dict(),

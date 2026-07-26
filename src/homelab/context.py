@@ -14,6 +14,7 @@ class AppContext:
     non_interactive: bool = False
     assume_yes: bool = False
     output_json: bool = False
+    output_json_lines: bool = False
     allow_insecure_permissions: bool = False
     verbose: bool = False
 
@@ -31,6 +32,7 @@ class AppContext:
         non_interactive: bool = False,
         assume_yes: bool = False,
         output_json: bool = False,
+        output_json_lines: bool = False,
         allow_insecure_permissions: bool = False,
         verbose: bool = False,
     ) -> "AppContext":
@@ -41,6 +43,7 @@ class AppContext:
             non_interactive=non_interactive,
             assume_yes=assume_yes,
             output_json=output_json,
+            output_json_lines=output_json_lines,
             allow_insecure_permissions=allow_insecure_permissions,
             verbose=verbose,
         )

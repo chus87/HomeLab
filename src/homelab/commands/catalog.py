@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 
 from ..errors import ConfigurationError, HomelabError, ValidationError
+from ..prompts import ConsolePrompt, PromptPort
 from ..runtime import Runtime
 from ..use_cases import CatalogUseCase
 from .common import latest_for, parse_selection, reload_runtime
@@ -10,6 +11,11 @@ from .common import latest_for, parse_selection, reload_runtime
 
 def _use_case(runtime: Runtime) -> CatalogUseCase:
     return CatalogUseCase(runtime.catalog)
+
+
+def _prompt_port(runtime: Runtime) -> PromptPort:
+    port = getattr(runtime, "prompt", None)
+    return port if port is not None else ConsolePrompt(input_func=input)
 
 
 def cmd_catalog(runtime: Runtime, _args: argparse.Namespace) -> int:
@@ -152,7 +158,9 @@ def _select_apps(runtime: Runtime, _args: argparse.Namespace) -> int:
             )
         )
     runtime.ui.table(["Nº", "", "Aplicación", "Instalada", "Descripción"], rows)
-    choice = input("Números/rangos (1,3-5), A=todas, N=ninguna, Enter=mantener: ")
+    choice = _prompt_port(runtime).text(
+        "Números/rangos (1,3-5), A=todas, N=ninguna, Enter=mantener"
+    )
     selection = parse_selection(choice, len(active))
     if selection is None:
         return 0
@@ -243,7 +251,9 @@ def cmd_versions(runtime: Runtime, args: argparse.Namespace) -> int:
             runtime.ui.print(
                 f"\n{module.name}: actual={current}, recomendada={module.versions.recommended}"
             )
-            value = input("Enter=mantener, R=recomendada, L=última, o escribe versión: ").strip()
+            value = _prompt_port(runtime).text(
+                "Enter=mantener, R=recomendada, L=última, o escribe versión"
+            ).strip()
             if not value:
                 continue
             choice = {"R": "recommended", "L": "latest"}.get(value.upper(), value)
