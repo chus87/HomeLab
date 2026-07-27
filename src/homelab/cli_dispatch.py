@@ -8,7 +8,7 @@ from .autocomplete import generate_completion
 from .commands.catalog import cmd_apps, cmd_catalog, cmd_versions
 from .commands.configuration import cmd_config, cmd_storage
 from .commands.interactive import cmd_guided, main_menu
-from .commands.import_compose import cmd_import_compose
+from .commands.import_compose import cmd_import_compose, cmd_refresh_compose
 from .commands.lifecycle import (
     cmd_apply,
     cmd_backup,
@@ -95,6 +95,7 @@ def dispatch(runtime: Runtime, args: argparse.Namespace) -> int:
         "tui": lambda: _run_tui(runtime),
         "autocomplete": lambda: _print_completion(runtime, args.shell),
         "import-compose": lambda: cmd_import_compose(runtime, args),
+        "refresh-compose": lambda: cmd_refresh_compose(runtime, args),
         "ip": lambda: _run_system_script(runtime, "system/configure-ip.sh"),
         "nas": lambda: _run_system_script(runtime, "system/mount-nas.sh"),
         "internal": lambda: cmd_internal(runtime, args),

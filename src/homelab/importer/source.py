@@ -64,7 +64,7 @@ class ComposeSourceLoader:
         with httpx.Client(
             timeout=httpx.Timeout(30.0, connect=10.0),
             follow_redirects=False,
-            headers={"User-Agent": "Homelab-Installer/5 compose-importer"},
+            headers={"User-Agent": "NidoOps/6 compose-importer"},
             verify=True,
         ) as client:
             with client.stream("GET", url) as streamed:

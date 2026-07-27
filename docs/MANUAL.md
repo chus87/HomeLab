@@ -1,4 +1,4 @@
-# Manual de HomeLab 5
+# Manual de NidoOps 6
 
 ## 1. Qué es
 
@@ -11,11 +11,11 @@ Nginx Proxy Manager, Pi-hole, Home Assistant, OmniTools, LubeLogger, Stirling-PD
 ## 3. Primera ejecución
 
 ```bash
-unzip HomeLab-5.0.0.zip
-cd HomeLab-5.0.0
-chmod +x homelab
-./homelab validate
-./homelab guided
+unzip NidoOps-6.0.0.zip
+cd NidoOps-6.0.0
+chmod +x nidoops
+./nidoops validate
+./nidoops guided
 ```
 
 Ejecuta como usuario normal. El programa pedirá `sudo` solo cuando una tarea del sistema lo requiera.
@@ -42,22 +42,22 @@ El NAS debe ser un montaje NFS/SMB real y contener `dockers/.homelab-nas`. Si de
 ## 6. Aplicaciones y versiones
 
 ```bash
-homelab apps list
-homelab apps enable immich nextcloud
-homelab apps disable omnitools
-homelab versions list
-homelab versions check
-homelab versions set immich recommended
+nidoops apps list
+nidoops apps enable immich nextcloud
+nidoops apps disable omnitools
+nidoops versions list
+nidoops versions check
+nidoops versions set immich recommended
 ```
 
-Habilitar o deshabilitar solo cambia la selección deseada. Ejecuta después `homelab plan` y `homelab apply` para arrancar o detener los servicios. Deshabilitar conserva datos. Las imágenes descargadas se fijan por digest.
+Habilitar o deshabilitar solo cambia la selección deseada. Ejecuta después `nidoops plan` y `nidoops apply` para arrancar o detener los servicios. Deshabilitar conserva datos. Las imágenes descargadas se fijan por digest.
 
 ## 7. Plan e instalación
 
 ```bash
-homelab plan
-homelab --dry-run apply
-homelab apply
+nidoops plan
+nidoops --dry-run apply
+nidoops apply
 ```
 
 SQLite registra operación, fases y heartbeat. Una segunda ejecución no marca como fallida una instalación que continúa activa. La transacción es por aplicación: si un módulo anterior ya se confirmó y otro falla, la operación queda como parcialmente completada y el siguiente plan continúa desde el estado real.
@@ -71,11 +71,11 @@ Las aplicaciones pueden configurarse como públicas, solo LAN o sin proxy. El in
 Los servicios usan `no-new-privileges`, proceso init y límites configurables. Bases de datos y cachés permanecen en redes internas. Las excepciones no se activan automáticamente:
 
 ```bash
-homelab apps features home-assistant
-homelab apps feature home-assistant hardware-access enable
-homelab apps feature pihole dhcp enable
-homelab plan
-homelab apply
+nidoops apps features home-assistant
+nidoops apps feature home-assistant hardware-access enable
+nidoops apps feature pihole dhcp enable
+nidoops plan
+nidoops apply
 ```
 
 `hardware-access` habilita el modo privilegiado y D-Bus para Home Assistant. `dhcp` añade `NET_ADMIN` a Pi-hole. No actives estas funciones si no las necesitas.
@@ -83,14 +83,14 @@ homelab apply
 ## 10. Backups
 
 ```bash
-homelab backup
-homelab backup APP
+nidoops backup
+nidoops backup APP
 ```
 
 El backend filesystem es simple, pero no cifra. Restic cifra y deduplica. Para crear el repositorio Restic por primera vez:
 
 ```bash
-homelab backup --init
+nidoops backup --init
 ```
 
 No vuelvas a usar `--init` en los backups normales. El sistema registra el identificador del repositorio para detectar rutas equivocadas.
@@ -98,8 +98,8 @@ No vuelvas a usar `--init` en los backups normales. El sistema registra el ident
 ## 11. Restauración
 
 ```bash
-homelab restore APP ORIGEN --verify-only
-homelab restore APP ORIGEN
+nidoops restore APP ORIGEN --verify-only
+nidoops restore APP ORIGEN
 ```
 
 Se verifican checksums, archivos y rutas. Antes de modificar datos se crea un backup de seguridad. Si la aplicación no supera el healthcheck se intenta rollback. No se sustituyen automáticamente secretos, `.env` ni dominios.
@@ -114,8 +114,8 @@ Se verifican checksums, archivos y rutas. Antes de modificar datos se crea un ba
 ## 13. Diagnóstico
 
 ```bash
-homelab doctor
-homelab --verbose doctor
+nidoops doctor
+nidoops --verbose doctor
 ```
 
 Código 0: correcto. Código 2: avisos. Código 1: errores. El diagnóstico no inicializa Restic ni crea una carpeta de backup en un NAS ausente.
@@ -127,10 +127,10 @@ Código 0: correcto. Código 2: avisos. Código 1: errores. El diagnóstico no i
 ## 15. Runtime permanente
 
 ```bash
-homelab self install
-homelab self status
-homelab self verify
-homelab self rollback
+nidoops self install
+nidoops self status
+nidoops self verify
+nidoops self rollback
 ```
 
 Las versiones se conservan bajo `/opt/homelab-installer/releases`. Después de instalar y verificar el runtime puedes borrar la carpeta descargada.
@@ -138,10 +138,10 @@ Las versiones se conservan bajo `/opt/homelab-installer/releases`. Después de i
 ## 16. Añadir aplicaciones
 
 ```bash
-homelab scaffold ID PLANTILLA
-homelab validate-app ID
-homelab test-app ID local
-homelab test-app ID hybrid
+nidoops scaffold ID PLANTILLA
+nidoops validate-app ID
+nidoops test-app ID local
+nidoops test-app ID hybrid
 ```
 
 La aplicación vive en `apps/<id>/`. El módulo declara dependencias, almacenamiento, proxy, acceso, credenciales, backup, restauración y healthcheck; no se modifica el núcleo.

@@ -1,8 +1,8 @@
-# HomeLab 5
+# NidoOps 6
 
 Instalador modular para desplegar y mantener aplicaciones domésticas con Docker Compose en Ubuntu Server.
 
-HomeLab utiliza un **núcleo Python transaccional**, un lanzador Bash mínimo y módulos declarativos independientes. Puede trabajar con almacenamiento local o con NAS NFS/SMB, crear dominios locales, Proxy Hosts, certificados, backups y tareas programadas.
+NidoOps utiliza un **núcleo Python transaccional**, un lanzador Bash mínimo y módulos declarativos independientes. Puede trabajar con almacenamiento local o con NAS NFS/SMB, crear dominios locales, Proxy Hosts, certificados, backups y tareas programadas.
 
 ## Aplicaciones incluidas
 
@@ -20,14 +20,14 @@ Las aplicaciones se seleccionan individualmente. Añadir una nueva aplicación c
 ## Inicio rápido
 
 ```bash
-unzip HomeLab-5.0.0.zip
-cd HomeLab-5.0.0
-chmod +x homelab
-./homelab validate
-./homelab guided
+unzip NidoOps-6.0.0.zip
+cd NidoOps-6.0.0
+chmod +x nidoops
+./nidoops validate
+./nidoops guided
 ```
 
-Ejecuta `homelab` como usuario normal, sin `sudo`.
+Ejecuta `nidoops` como usuario normal, sin `sudo`.
 
 ## Características
 
@@ -45,33 +45,33 @@ Ejecuta `homelab` como usuario normal, sin `sudo`.
 - Vigilancia del NAS y arranque ordenado.
 - Runtime versionado en `/opt/homelab-installer/releases/`.
 - Dependencias con hashes, acciones fijadas por SHA, SBOM CycloneDX/SPDX y procedencia verificable.
-- Migración automática desde HomeLab Installer 3.1.
+- Migración automática desde NidoOps Installer 3.1.
 - Importación asistida de Docker Compose externos, siempre con análisis previo y sin ejecutar contenedores durante el estudio.
 - Mensajes y preguntas más sencillos, con explicaciones sobre las consecuencias de cada decisión.
 
 ## Comandos principales
 
 ```bash
-homelab menu
-homelab guided
-homelab catalog
-homelab import-compose https://ejemplo/compose.yaml
-homelab apps list
-homelab apps enable immich nextcloud
-homelab versions check
-homelab storage
-homelab domains --configure
-homelab plan --save ~/homelab-plan.json
-homelab apply --plan ~/homelab-plan.json
-homelab operations list
-homelab backup
-homelab restore APP ORIGEN
-homelab status
-homelab doctor
-homelab autocomplete bash
-homelab tui
-homelab timers
-homelab self install
+nidoops menu
+nidoops guided
+nidoops catalog
+nidoops import-compose https://ejemplo/compose.yaml
+nidoops apps list
+nidoops apps enable immich nextcloud
+nidoops versions check
+nidoops storage
+nidoops domains --configure
+nidoops plan --save ~/homelab-plan.json
+nidoops apply --plan ~/homelab-plan.json
+nidoops operations list
+nidoops backup
+nidoops restore APP ORIGEN
+nidoops status
+nidoops doctor
+nidoops autocomplete bash
+nidoops tui
+nidoops timers
+nidoops self install
 ```
 
 ## Estructura persistente
@@ -130,5 +130,5 @@ La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del á
 Las pruebas automatizadas no sustituyen una comprobación real contra el NAS, DuckDNS y Nginx Proxy Manager del usuario. Después del primer despliegue ejecuta:
 
 ```bash
-homelab doctor
+nidoops doctor
 ```

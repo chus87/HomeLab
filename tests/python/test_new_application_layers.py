@@ -130,7 +130,7 @@ def test_registry_reference_and_all_completions() -> None:
     assert "status" in {item.name for item in groups[CommandCategory.DIAGNOSTICS]}
     reference = render_command_reference((command_spec("status"),))  # type: ignore[arg-type]
     assert "Modifica el sistema: no" in reference
-    assert "homelab --json status" in reference
+    assert "nidoops --json status" in reference
     for shell in ("bash", "zsh", "fish"):
         completion = generate_completion(shell)
         assert "status" in completion and "autocomplete" in completion

@@ -185,6 +185,7 @@ def build_application(runtime: Runtime) -> HomelabApplication:
             ImportComposeService(
                 apps_dir=runtime.context.source_root / "apps",
                 cache_dir=runtime.context.paths.cache_dir / "imports",
+                runtime_apps_dir=Path(str(runtime.config["local_root"])),
             )
         ),
         executor_factory=executor_factory,

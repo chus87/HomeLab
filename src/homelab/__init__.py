@@ -17,7 +17,7 @@ def _version() -> str:
     for path in candidates:
         if path.is_file():
             return path.read_text(encoding="utf-8").strip()
-    return "5.0.0"
+    return "6.0.0"
 
 
 __version__ = _version()

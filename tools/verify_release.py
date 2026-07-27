@@ -97,7 +97,7 @@ def verify_sbom(root: Path) -> None:
     if cdx.get("metadata", {}).get("component", {}).get("version") != version:
         raise RuntimeError("SBOM CycloneDX no corresponde a la release")
     spdx = json.loads((root / "SBOM.spdx.json").read_text(encoding="utf-8"))
-    if spdx.get("spdxVersion") != "SPDX-2.3" or spdx.get("name") != f"homelab-installer-{version}":
+    if spdx.get("spdxVersion") != "SPDX-2.3" or spdx.get("name") != f"nidoops-{version}":
         raise RuntimeError("SBOM SPDX inválido")
 
 
@@ -148,7 +148,7 @@ def main() -> int:
         return 2
     archive = Path(sys.argv[1]).resolve()
     verify_external(archive)
-    with tempfile.TemporaryDirectory(prefix="homelab-release-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="nidoops-release-") as tmp:
         temp = Path(tmp)
         extract(archive, temp)
         roots = [p for p in temp.iterdir() if p.is_dir()]

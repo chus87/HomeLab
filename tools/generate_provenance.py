@@ -14,7 +14,7 @@ except ModuleNotFoundError:  # pragma: no cover - script execution path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-PREFIX = f"homelab-installer-{VERSION}"
+PREFIX = f"nidoops-{VERSION}"
 EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1767225600"))
 
 
@@ -33,7 +33,7 @@ def _lock_digests(root: Path) -> dict[str, str]:
 
 def generate_provenance(*, root: Path = ROOT, dist: Path = DIST) -> Path:
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
-    prefix = f"homelab-installer-{version}"
+    prefix = f"nidoops-{version}"
     output = dist / f"{prefix}.provenance.json"
     dist.mkdir(parents=True, exist_ok=True)
 
@@ -54,7 +54,7 @@ def generate_provenance(*, root: Path = ROOT, dist: Path = DIST) -> Path:
             "buildDefinition": {
                 "buildType": "https://homelab.local/build-types/reproducible-release/v1",
                 "externalParameters": {
-                    "project": "homelab-installer",
+                    "project": "nidoops",
                     "version": version,
                     "sourceDateEpoch": EPOCH,
                 },
@@ -64,7 +64,7 @@ def generate_provenance(*, root: Path = ROOT, dist: Path = DIST) -> Path:
             "runDetails": {
                 "builder": {"id": "https://homelab.local/tools/build_release.py"},
                 "metadata": {
-                    "invocationId": f"homelab-installer-{version}-{EPOCH}",
+                    "invocationId": f"nidoops-{version}-{EPOCH}",
                     "startedOn": timestamp,
                     "finishedOn": timestamp,
                 },

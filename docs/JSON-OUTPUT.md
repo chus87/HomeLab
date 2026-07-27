@@ -5,7 +5,7 @@ La selección del formato se realiza una sola vez en la raíz de composición. L
 ## Documento JSON
 
 ```bash
-homelab --json status
+nidoops --json status
 ```
 
 Una ejecución correcta produce exclusivamente un documento JSON:
@@ -40,7 +40,7 @@ No se mezclan tablas, colores, prompts, prefijos ni trazas sin estructurar. La C
 ## JSON Lines
 
 ```bash
-homelab --json-lines apply
+nidoops --json-lines apply
 ```
 
 Cada línea es un objeto JSON independiente. El resultado final usa `event=result`; los fallos usan `event=error`. Este formato está preparado para que operaciones largas publiquen eventos de progreso sin romper consumidores que procesan la salida línea a línea.

@@ -15,7 +15,7 @@ Crea una carpeta por ejecución con manifiesto, SHA-256, proyecto y datos genera
 Añade cifrado, deduplicación, snapshots y retención. El repositorio se crea una sola vez y de forma explícita:
 
 ```bash
-homelab backup --init
+nidoops backup --init
 ```
 
 Un backup normal nunca ejecuta `restic init`. El instalador registra el identificador del repositorio y rechaza una ruta que apunte a otro repositorio. Conserva fuera del servidor la contraseña de Restic.
@@ -36,8 +36,8 @@ Si el NAS está desmontado, la operación se cancela antes de crear directorios.
 ## Backup manual
 
 ```bash
-homelab backup
-homelab backup nextcloud
+nidoops backup
+nidoops backup nextcloud
 ```
 
 El núcleo bloquea operaciones incompatibles, ejecuta el hook consistente, genera manifiesto, verifica integridad, aplica retención y registra el resultado.
@@ -45,8 +45,8 @@ El núcleo bloquea operaciones incompatibles, ejecuta el hook consistente, gener
 ## Restauración
 
 ```bash
-homelab restore APP ORIGEN --verify-only
-homelab restore APP ORIGEN
+nidoops restore APP ORIGEN --verify-only
+nidoops restore APP ORIGEN
 ```
 
 Antes de modificar datos se comprueba que las rutas persistentes siguen en su backend fijado. Se rechazan rutas absolutas, `..`, enlaces simbólicos o duros, dispositivos, FIFO, archivos especiales, checksums duplicados y ficheros no declarados.

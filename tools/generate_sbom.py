@@ -13,7 +13,7 @@ from supply_chain import docker_components, load_all_locks, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-PROJECT = "homelab-installer"
+PROJECT = "nidoops"
 NAMESPACE = uuid.UUID("5e530f16-092b-5d2d-9adf-e69462b73a2b")
 CREATED = "2026-01-01T00:00:00Z"
 

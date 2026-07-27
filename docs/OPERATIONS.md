@@ -5,14 +5,14 @@
 Un plan normal se calcula desde `config.json`, `versions.lock.json`, el catálogo y el estado SQLite:
 
 ```bash
-homelab plan
+nidoops plan
 ```
 
 Para revisarlo o trasladarlo a otra sesión del mismo servidor:
 
 ```bash
-homelab plan --save ~/homelab-plan.json
-homelab apply --plan ~/homelab-plan.json
+nidoops plan --save ~/homelab-plan.json
+nidoops apply --plan ~/homelab-plan.json
 ```
 
 El plan usa el esquema `schemas/plan.schema.json` e incluye:
@@ -30,10 +30,10 @@ Antes de ejecutar un plan guardado, Homelab vuelve a calcular las precondiciones
 ## Historial
 
 ```bash
-homelab operations list
-homelab operations list --limit 50
-homelab operations list --command apply
-homelab operations show OPERATION_ID
+nidoops operations list
+nidoops operations list --limit 50
+nidoops operations list --command apply
+nidoops operations show OPERATION_ID
 ```
 
 `show` presenta el estado general y cada paso registrado. El plan original también se conserva en SQLite para reanudación y diagnóstico.
@@ -50,9 +50,9 @@ Estados habituales:
 ## Reanudación
 
 ```bash
-homelab apply --resume
-homelab apply --resume OPERATION_ID
-homelab operations resume OPERATION_ID
+nidoops apply --resume
+nidoops apply --resume OPERATION_ID
+nidoops operations resume OPERATION_ID
 ```
 
 La reanudación:
@@ -69,7 +69,7 @@ Las operaciones antiguas, creadas antes de que se persistieran planes, no pueden
 ## Rollback histórico
 
 ```bash
-homelab operations rollback OPERATION_ID
+nidoops operations rollback OPERATION_ID
 ```
 
 El rollback histórico es deliberadamente restrictivo:

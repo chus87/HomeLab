@@ -315,7 +315,7 @@ class InteractiveActions:
 
     def runtime_action(self) -> None:
         action = self.prompt.select(
-            "¿Qué quieres hacer con la instalación permanente de HomeLab?",
+            "¿Qué quieres hacer con la instalación permanente de NidoOps?",
             tuple(
                 # Import locally to keep the adapter lightweight.
                 __import__("homelab.prompts", fromlist=["PromptOption"]).PromptOption(value, label)
@@ -460,7 +460,7 @@ class GuidedInstaller:
         self._save()
 
     def run(self) -> int:
-        self.runtime.ui.header("Vamos a preparar tu HomeLab")
+        self.runtime.ui.header("Vamos a preparar tu NidoOps")
         if self.completed and not self.prompt.confirm(
             f"Veo que dejaste una instalación a medias ({len(self.completed)} pasos completados). ¿Quieres continuar donde lo dejaste?",
             True,
@@ -591,7 +591,7 @@ def main_menu(runtime: Runtime, prompt: PromptPort | None = None) -> int:
     legacy = {item.legacy_key: item for item in _MENU_ACTIONS}
     categories = tuple(dict.fromkeys(item.category for item in _MENU_ACTIONS))
     while True:
-        runtime.ui.header(f"HomeLab {__version__}")
+        runtime.ui.header(f"NidoOps {__version__}")
         runtime.ui.print("¿Qué te gustaría hacer?")
         for index, category in enumerate(categories, start=1):
             runtime.ui.print(f" C{index}) {category.capitalize()}")

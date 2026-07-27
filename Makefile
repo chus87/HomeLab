@@ -11,6 +11,7 @@ help:
 syntax:
 	find . -type f -name '*.sh' -not -path './dist/*' -print0 | xargs -0 -r -n1 bash -n
 	bash -n homelab
+	bash -n nidoops
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; PYTHONPYCACHEPREFIX="$$tmp" PYTHONPATH=src:. python3 -m compileall -q src tools tests/python
 	PYTHONPATH=src:. python3 tools/validate.py
 	PYTHONPATH=src:. python3 tools/static_quality.py
@@ -100,13 +101,13 @@ docs:
 
 package: validate docs
 	python3 tools/check_reproducible.py
-	python3 tools/verify_release.py dist/homelab-installer-$$(cat VERSION).zip
-	python3 tools/verify_release.py dist/homelab-installer-$$(cat VERSION).tar.gz
+	python3 tools/verify_release.py dist/nidoops-$$(cat VERSION).zip
+	python3 tools/verify_release.py dist/nidoops-$$(cat VERSION).tar.gz
 	python3 tools/verify_supply_chain.py
 
 verify:
-	python3 tools/verify_release.py dist/homelab-installer-$$(cat VERSION).zip
-	python3 tools/verify_release.py dist/homelab-installer-$$(cat VERSION).tar.gz
+	python3 tools/verify_release.py dist/nidoops-$$(cat VERSION).zip
+	python3 tools/verify_release.py dist/nidoops-$$(cat VERSION).tar.gz
 	python3 tools/verify_supply_chain.py
 
 clean:

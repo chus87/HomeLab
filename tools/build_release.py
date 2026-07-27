@@ -19,7 +19,7 @@ from supply_chain import sha256
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-NAME = "homelab-installer"
+NAME = "nidoops"
 PREFIX = f"{NAME}-{VERSION}"
 DIST = ROOT / "dist"
 EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "1767225600"))
@@ -150,7 +150,7 @@ def write_external_checksum(path: Path) -> None:
 
 def build_release() -> tuple[Path, Path]:
     DIST.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="homelab-release-stage-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="nidoops-release-stage-") as temporary:
         stage_root = Path(temporary) / PREFIX
         stage_root.mkdir()
         copy_source_tree(stage_root)

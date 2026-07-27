@@ -77,17 +77,29 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation("import-source-public-address", "src/homelab/importer/source.py", "        if not addresses or not all(_is_public(address) for address in addresses):\n", "        if not addresses and not all(_is_public(address) for address in addresses):\n"),
     Mutation("import-source-size", "src/homelab/importer/source.py", "                    if total > maximum_bytes:\n", "                    if total < maximum_bytes:\n"),
     Mutation("import-parser-alias-limit", "src/homelab/importer/parser.py", "    if len(_ANCHOR_RE.findall(content)) + len(_ALIAS_RE.findall(content)) > 100:\n", "    if len(_ANCHOR_RE.findall(content)) + len(_ALIAS_RE.findall(content)) > 1000:\n"),
-    Mutation("import-analyzer-privileged", "src/homelab/importer/analyzer.py", "    if bool(service.get(\"privileged\", False)):\n", "    if not bool(service.get(\"privileged\", False)):\n"),
-    Mutation("import-analyzer-host-mount", "src/homelab/importer/analyzer.py", "        if \"docker.sock\" in mount_source or _blocked_host_source(mount_source):\n", "        if \"docker.sock\" not in mount_source and not _blocked_host_source(mount_source):\n"),
+    Mutation("import-rule-presence", "src/homelab/importer/rules.py", "        if context.value in (None, False, \"\", [], {}):\n", "        if context.value not in (None, False, \"\", [], {}):\n"),
+    Mutation("import-analyzer-host-mount", "src/homelab/importer/analyzer.py", "        if \"docker.sock\" in mount_source:\n", "        if \"docker.sock\" not in mount_source:\n"),
     Mutation("import-wizard-database-local", "src/homelab/importer/wizard.py", "            if item.resource_class == \"database\":\n", "            if item.resource_class != \"database\":\n"),
     Mutation("import-generator-image-latest", "src/homelab/importer/generator.py", "    if resolved[colon + 1 :].lower() == \"latest\":\n", "    if resolved[colon + 1 :].lower() != \"latest\":\n"),
-    Mutation("import-generator-no-new-privileges", "src/homelab/importer/generator.py", '    service["security_opt"] = [*security_options, "no-new-privileges:true"]\n', '    service["security_opt"] = [*security_options, "no-new-privileges:false"]\n'),
+    Mutation("import-generator-no-new-privileges", "src/homelab/importer/generator.py", '    service["security_opt"] = [*existing_security, "no-new-privileges:true"]\n', '    service["security_opt"] = [*existing_security, "no-new-privileges:false"]\n'),
     Mutation("import-generator-existing-destination", "src/homelab/importer/generator.py", "        if destination.exists():\n", "        if not destination.exists():\n"),
+    Mutation("import-env-required", "src/homelab/importer/env_files.py", "                if reference.required:\n", "                if not reference.required:\n"),
+    Mutation("import-env-size", "src/homelab/importer/env_files.py", "            if len(content) > self.maximum_bytes:\n", "            if len(content) < self.maximum_bytes:\n"),
+    Mutation("import-env-secret-permissions", "src/homelab/importer/env_files.py", "                insecure_permissions=bool(mode & 0o077 and secret_names),\n", "                insecure_permissions=bool(mode & 0o077 and not secret_names),\n"),
+    Mutation("import-session-id", "src/homelab/importer/sessions.py", "        if not session_id or any(char not in \"abcdefghijklmnopqrstuvwxyz0123456789-\" for char in session_id):\n", "        if not session_id and any(char not in \"abcdefghijklmnopqrstuvwxyz0123456789-\" for char in session_id):\n"),
+    Mutation("import-cache-integrity", "src/homelab/importer/cache.py", "        if hashlib.sha256(content).hexdigest() != digest:\n", "        if hashlib.sha256(content).hexdigest() == digest:\n"),
+    Mutation("import-profile-selection", "src/homelab/importer/typed_compose.py", "            if not service.profiles or bool(active_profiles.intersection(service.profiles))\n", "            if service.profiles and bool(active_profiles.intersection(service.profiles))\n"),
+    Mutation("import-risk-fingerprint", "src/homelab/importer/service.py", "                if str(raw.get(\"fingerprint\", \"\")) != finding.fingerprint:\n", "                if str(raw.get(\"fingerprint\", \"\")) == finding.fingerprint:\n"),
+    Mutation("import-waiting-files", "src/homelab/importer/service.py", "            return ImportState.WAITING_FOR_FILES, files, decisions\n", "            return ImportState.WAITING_FOR_DECISIONS, files, decisions\n"),
+    Mutation("import-associated-integrity", "src/homelab/importer/associated_files.py", "        if digest != snapshot.sha256 or size != snapshot.size_bytes:\n", "        if digest == snapshot.sha256 and size == snapshot.size_bytes:\n"),
+    Mutation("import-associated-collision", "src/homelab/importer/associated_files.py", "            if previous is not None and previous.source_path != snapshot.source_path:\n", "            if previous is None and previous.source_path != snapshot.source_path:\n"),
+    Mutation("import-backup-postgres", "src/homelab/importer/backup_strategies.py", "            if \"postgres\" in value:\n", "            if \"postgres\" not in value:\n"),
+    Mutation("import-performance-budget", "src/homelab/importer/performance.py", "        if services <= self.small_services:\n", "        if services < self.small_services:\n"),
 )
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Ejecuta mutaciones del núcleo crítico de HomeLab")
+    parser = argparse.ArgumentParser(description="Ejecuta mutaciones del núcleo crítico de NidoOps")
     parser.add_argument("--report", type=Path, required=True, help="Ruta del informe JSON")
     parser.add_argument("--timeout", type=int, default=90, help="Timeout por mutante en segundos")
     parser.add_argument("--start-index", type=int, default=0, help="Índice inicial, basado en cero")
@@ -132,11 +144,20 @@ def run_mutation(mutation: Mutation, timeout: int) -> dict[str, object]:
                 "tests/python/test_new_application_layers.py",
                 "tests/python/test_refactorization_core.py",
             ],
-            "src/homelab/importer/source.py": ["tests/python/test_import_compose.py"],
-            "src/homelab/importer/parser.py": ["tests/python/test_import_compose.py"],
-            "src/homelab/importer/analyzer.py": ["tests/python/test_import_compose.py"],
-            "src/homelab/importer/wizard.py": ["tests/python/test_import_compose.py"],
-            "src/homelab/importer/generator.py": ["tests/python/test_import_compose.py"],
+            "src/homelab/importer/source.py": ["tests/python/test_import_compose.py", "tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/parser.py": ["tests/python/test_import_compose.py", "tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/analyzer.py": ["tests/python/test_import_compose.py", "tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/wizard.py": ["tests/python/test_import_compose.py", "tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/generator.py": ["tests/python/test_import_compose.py", "tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/rules.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/env_files.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/sessions.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/cache.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/typed_compose.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/service.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/associated_files.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/backup_strategies.py": ["tests/python/test_nidoops_v6.py"],
+            "src/homelab/importer/performance.py": ["tests/python/test_nidoops_v6.py"],
         }
         command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests_by_area[mutation.path]]
         process = subprocess.Popen(
@@ -193,18 +214,8 @@ def main() -> int:
     errors = sum(result["status"] == "error" for result in results)
     score = (100.0 * killed / (killed + survived)) if killed + survived else 0.0
     report = {
-        "tool": "HomeLab deterministic mutation runner",
-        "scope": [
-            "src/homelab/config_validation.py",
-            "src/homelab/config_migrations.py",
-            "src/homelab/db/unit_of_work.py",
-            "src/homelab/planning/planner.py",
-            "src/homelab/importer/source.py",
-            "src/homelab/importer/parser.py",
-            "src/homelab/importer/analyzer.py",
-            "src/homelab/importer/wizard.py",
-            "src/homelab/importer/generator.py",
-        ],
+        "tool": "NidoOps deterministic mutation runner",
+        "scope": sorted({mutation.path for mutation in selected}),
         "total": len(results),
         "killed": killed,
         "survived": survived,

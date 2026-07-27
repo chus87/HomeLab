@@ -36,10 +36,10 @@ La validación oficial comprueba sintaxis, esquemas, catálogo, documentación, 
 ## Añadir aplicaciones
 
 ```bash
-homelab scaffold paperless-ngx web-postgres-redis
-homelab validate-app paperless-ngx
-homelab test-app paperless-ngx local
-homelab test-app paperless-ngx hybrid
+nidoops scaffold paperless-ngx web-postgres-redis
+nidoops validate-app paperless-ngx
+nidoops test-app paperless-ngx local
+nidoops test-app paperless-ngx hybrid
 ```
 
 Reglas: no añadir casos especiales al núcleo, no incluir secretos, mantener fallback local, no colocar bases de datos en red sin soporte oficial y declarar acceso/credenciales en `app.json`.

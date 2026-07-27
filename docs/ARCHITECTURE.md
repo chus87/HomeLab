@@ -28,7 +28,7 @@ SQLite utiliza claves foráneas, WAL, sincronización completa y transacciones.
 
 Una aplicación pasa por precheck, configuración, backup de seguridad, hooks, pull, deploy, healthcheck y commit. El commit no se considera confirmado hasta guardar el lock de versiones y el estado SQLite. Si falla cualquier fase, el rollback restaura Docker, ficheros gestionados, configuración, lock, fila de aplicación y secretos; una instalación nueva elimina además los recursos creados por esa operación.
 
-La atomicidad es **por aplicación**, no por plan completo. Si una aplicación anterior ya terminó correctamente y otra posterior falla, la operación se registra como `partially_succeeded`. Al ejecutar de nuevo `homelab plan` y `homelab apply`, el plan se reconstruye desde la realidad persistida y continúa con lo pendiente.
+La atomicidad es **por aplicación**, no por plan completo. Si una aplicación anterior ya terminó correctamente y otra posterior falla, la operación se registra como `partially_succeeded`. Al ejecutar de nuevo `nidoops plan` y `nidoops apply`, el plan se reconstruye desde la realidad persistida y continúa con lo pendiente.
 
 `apps enable` y `apps disable` solo cambian `config.json`. El campo `applications.enabled` de SQLite se actualiza después de que Docker haya arrancado o detenido el servicio correctamente.
 

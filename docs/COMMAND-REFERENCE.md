@@ -9,11 +9,11 @@
 
 ## Interfaces
 
-### `homelab menu`
+### `nidoops menu`
 
 Abre el menú interactivo por categorías
 
-- Uso: `homelab menu`.
+- Uso: `nidoops menu`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -21,14 +21,14 @@ Abre el menú interactivo por categorías
 Ejemplos:
 
 ```bash
-homelab menu
+nidoops menu
 ```
 
-### `homelab tui`
+### `nidoops tui`
 
 Abre la interfaz avanzada opcional
 
-- Uso: `homelab tui`.
+- Uso: `nidoops tui`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -36,14 +36,14 @@ Abre la interfaz avanzada opcional
 Ejemplos:
 
 ```bash
-homelab tui
+nidoops tui
 ```
 
-### `homelab autocomplete`
+### `nidoops autocomplete`
 
 Genera autocompletado desde el registro de comandos
 
-- Uso: `homelab autocomplete {bash,zsh,fish}`.
+- Uso: `nidoops autocomplete {bash,zsh,fish}`.
 - `shell`: Sin descripción adicional; valores: `bash`, `zsh`, `fish`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
@@ -52,16 +52,16 @@ Genera autocompletado desde el registro de comandos
 Ejemplos:
 
 ```bash
-homelab autocomplete bash
+nidoops autocomplete bash
 ```
 
 ## Instalación
 
-### `homelab guided`
+### `nidoops guided`
 
 Ejecuta el asistente guiado de instalación
 
-- Uso: `homelab guided`.
+- Uso: `nidoops guided`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -69,16 +69,16 @@ Ejecuta el asistente guiado de instalación
 Ejemplos:
 
 ```bash
-homelab guided
+nidoops guided
 ```
 
 ## Diagnóstico
 
-### `homelab status`
+### `nidoops status`
 
 Resumen rápido del estado del sistema
 
-- Uso: `homelab status [--limit LIMIT]`.
+- Uso: `nidoops status [--limit LIMIT]`.
 - `--limit`: Número de operaciones recientes (predeterminado: 5); predeterminado: `5`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
@@ -87,15 +87,15 @@ Resumen rápido del estado del sistema
 Ejemplos:
 
 ```bash
-homelab status
-homelab --json status
+nidoops status
+nidoops --json status
 ```
 
-### `homelab doctor`
+### `nidoops doctor`
 
 Revisa el sistema con detalle y explica cómo resolver cada problema
 
-- Uso: `homelab doctor [{preflight,full}]`.
+- Uso: `nidoops doctor [{preflight,full}]`.
 - `mode`: Sin descripción adicional; valores: `preflight`, `full`; predeterminado: `full`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
@@ -104,17 +104,17 @@ Revisa el sistema con detalle y explica cómo resolver cada problema
 Ejemplos:
 
 ```bash
-homelab doctor preflight
-homelab doctor full
+nidoops doctor preflight
+nidoops doctor full
 ```
 
 ## Operaciones
 
-### `homelab plan`
+### `nidoops plan`
 
 Te enseña qué va a cambiar antes de tocar el sistema
 
-- Uso: `homelab plan [--save PATH]`.
+- Uso: `nidoops plan [--save PATH]`.
 - `--save`: Guarda el plan con sus precondiciones.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
@@ -123,15 +123,15 @@ Te enseña qué va a cambiar antes de tocar el sistema
 Ejemplos:
 
 ```bash
-homelab plan
-homelab plan --save plan.json
+nidoops plan
+nidoops plan --save plan.json
 ```
 
-### `homelab apply`
+### `nidoops apply`
 
 Aplica los cambios aprobados o continúa una operación interrumpida
 
-- Uso: `homelab apply [--plan PATH] [--resume [OPERATION_ID]]`.
+- Uso: `nidoops apply [--plan PATH] [--resume [OPERATION_ID]]`.
 - `--plan`: Aplica un plan guardado.
 - `--resume`: Reanuda una operación fallida.
 - Modifica el sistema: sí.
@@ -141,15 +141,15 @@ Aplica los cambios aprobados o continúa una operación interrumpida
 Ejemplos:
 
 ```bash
-homelab apply
-homelab apply --resume latest
+nidoops apply
+nidoops apply --resume latest
 ```
 
-### `homelab operations`
+### `nidoops operations`
 
 Consulta trabajos anteriores, continúa uno interrumpido o deshaz cambios
 
-- Uso: `homelab operations ACCIÓN ...`.
+- Uso: `nidoops operations ACCIÓN ...`.
 - Subcomandos: `list`, `show`, `resume`, `rollback`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
@@ -158,17 +158,17 @@ Consulta trabajos anteriores, continúa uno interrumpido o deshaz cambios
 Ejemplos:
 
 ```bash
-homelab operations list
-homelab operations rollback OP_ID
+nidoops operations list
+nidoops operations rollback OP_ID
 ```
 
 ## Aplicaciones
 
-### `homelab apps`
+### `nidoops apps`
 
 Elige aplicaciones y activa solo las funciones que necesitas
 
-- Uso: `homelab apps ACCIÓN ...`.
+- Uso: `nidoops apps ACCIÓN ...`.
 - Subcomandos: `select`, `list`, `enabled`, `enable`, `disable`, `features`, `feature`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
@@ -177,15 +177,15 @@ Elige aplicaciones y activa solo las funciones que necesitas
 Ejemplos:
 
 ```bash
-homelab apps list
-homelab apps enable pihole
+nidoops apps list
+nidoops apps enable pihole
 ```
 
-### `homelab versions`
+### `nidoops versions`
 
 Consulta versiones y elige cuál quieres instalar
 
-- Uso: `homelab versions ACCIÓN ...`.
+- Uso: `nidoops versions ACCIÓN ...`.
 - Subcomandos: `list`, `check`, `refresh`, `select`, `set`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
@@ -194,15 +194,15 @@ Consulta versiones y elige cuál quieres instalar
 Ejemplos:
 
 ```bash
-homelab versions check
-homelab versions set pihole 2026.01
+nidoops versions check
+nidoops versions set pihole 2026.01
 ```
 
-### `homelab catalog`
+### `nidoops catalog`
 
 Muestra el catálogo validado
 
-- Uso: `homelab catalog`.
+- Uso: `nidoops catalog`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -210,15 +210,18 @@ Muestra el catálogo validado
 Ejemplos:
 
 ```bash
-homelab catalog
-homelab --json catalog
+nidoops catalog
+nidoops --json catalog
 ```
 
-### `homelab import-compose`
+### `nidoops import-compose`
 
 Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecutarla
 
-- Uso: `homelab import-compose [--app-id IMPORT_APP_ID] [--name IMPORT_NAME]
+- Uso: `nidoops import-compose [--override IMPORT_OVERRIDES]
+                              [--profile IMPORT_PROFILES]
+                              [--files-dir IMPORT_FILES_DIR]
+                              [--app-id IMPORT_APP_ID] [--name IMPORT_NAME]
                               [--description IMPORT_DESCRIPTION]
                               [--category IMPORT_CATEGORY]
                               [--homepage IMPORT_HOMEPAGE]
@@ -229,11 +232,18 @@ Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecu
                               [--value VARIABLE=VALOR]
                               [--image-tag SERVICIO=ETIQUETA]
                               [--accept-risk CÓDIGO]
+                              [--risk-action CÓDIGO=ACCIÓN]
+                              [--risk-reason CÓDIGO=MOTIVO]
                               [--keep-port SERVICIO:PUERTO/PROTOCOLO]
                               [--activate] [--allow-http]
                               [--max-bytes IMPORT_MAX_BYTES]
+                              [--session IMPORT_SESSION] [--resume]
+                              [--refresh-source] [--no-cache]
                               source`.
-- `source`: URL HTTPS o ruta local del archivo Compose.
+- `source`: URL HTTPS o ruta local del archivo Compose principal.
+- `--override`: Compose adicional; se aplica en el orden indicado; predeterminado: `[]`.
+- `--profile`: Perfil de Compose que quieres activar; predeterminado: `[]`.
+- `--files-dir`: Carpeta con .env, configs, secrets, Dockerfile u otros archivos asociados.
 - `--app-id`: Sin descripción adicional.
 - `--name`: Sin descripción adicional.
 - `--description`: Sin descripción adicional.
@@ -246,10 +256,16 @@ Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecu
 - `--value`: Sin descripción adicional; predeterminado: `[]`.
 - `--image-tag`: Sin descripción adicional; predeterminado: `[]`.
 - `--accept-risk`: Sin descripción adicional; predeterminado: `[]`.
+- `--risk-action`: Sin descripción adicional; predeterminado: `[]`.
+- `--risk-reason`: Sin descripción adicional; predeterminado: `[]`.
 - `--keep-port`: Sin descripción adicional; predeterminado: `[]`.
-- `--activate`: Deja el módulo visible en el catálogo tras generarlo.
+- `--activate`: Deja el módulo visible tras generarlo.
 - `--allow-http`: Permite HTTP sin cifrar; no recomendado.
 - `--max-bytes`: Sin descripción adicional; predeterminado: `2097152`.
+- `--session`: Identificador de una sesión de importación.
+- `--resume`: Continúa una sesión guardada.
+- `--refresh-source`: Ignora la caché y vuelve a descargar.
+- `--no-cache`: No lee ni escribe la caché de importación.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -258,17 +274,81 @@ Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecu
 Ejemplos:
 
 ```bash
-homelab import-compose https://ejemplo/compose.yaml
-homelab import-compose ./compose.yaml --dry-run
+nidoops import-compose https://ejemplo/compose.yaml
+nidoops import-compose ./compose.yaml --dry-run
+```
+
+### `nidoops refresh-compose`
+
+Compara una nueva versión de un Compose importado y prepara un borrador de actualización
+
+- Uso: `nidoops refresh-compose [--override IMPORT_OVERRIDES]
+                               [--profile IMPORT_PROFILES]
+                               [--files-dir IMPORT_FILES_DIR]
+                               [--app-id IMPORT_APP_ID] [--name IMPORT_NAME]
+                               [--description IMPORT_DESCRIPTION]
+                               [--category IMPORT_CATEGORY]
+                               [--homepage IMPORT_HOMEPAGE]
+                               [--access {none,lan,public}]
+                               [--proxy-service IMPORT_PROXY_SERVICE]
+                               [--proxy-port IMPORT_PROXY_PORT]
+                               [--storage RECURSO=local|nas]
+                               [--value VARIABLE=VALOR]
+                               [--image-tag SERVICIO=ETIQUETA]
+                               [--accept-risk CÓDIGO]
+                               [--risk-action CÓDIGO=ACCIÓN]
+                               [--risk-reason CÓDIGO=MOTIVO]
+                               [--keep-port SERVICIO:PUERTO/PROTOCOLO]
+                               [--activate] [--allow-http]
+                               [--max-bytes IMPORT_MAX_BYTES]
+                               [--session IMPORT_SESSION] [--resume]
+                               [--refresh-source] [--no-cache]
+                               refresh_app_id source`.
+- `refresh_app_id`: Aplicación importada que quieres actualizar.
+- `source`: URL HTTPS o ruta local del archivo Compose principal.
+- `--override`: Compose adicional; se aplica en el orden indicado; predeterminado: `[]`.
+- `--profile`: Perfil de Compose que quieres activar; predeterminado: `[]`.
+- `--files-dir`: Carpeta con .env, configs, secrets, Dockerfile u otros archivos asociados.
+- `--app-id`: Sin descripción adicional.
+- `--name`: Sin descripción adicional.
+- `--description`: Sin descripción adicional.
+- `--category`: Sin descripción adicional; predeterminado: `other`.
+- `--homepage`: Sin descripción adicional.
+- `--access`: Sin descripción adicional; valores: `none`, `lan`, `public`.
+- `--proxy-service`: Sin descripción adicional.
+- `--proxy-port`: Sin descripción adicional.
+- `--storage`: Sin descripción adicional; predeterminado: `[]`.
+- `--value`: Sin descripción adicional; predeterminado: `[]`.
+- `--image-tag`: Sin descripción adicional; predeterminado: `[]`.
+- `--accept-risk`: Sin descripción adicional; predeterminado: `[]`.
+- `--risk-action`: Sin descripción adicional; predeterminado: `[]`.
+- `--risk-reason`: Sin descripción adicional; predeterminado: `[]`.
+- `--keep-port`: Sin descripción adicional; predeterminado: `[]`.
+- `--activate`: Deja el módulo visible tras generarlo.
+- `--allow-http`: Permite HTTP sin cifrar; no recomendado.
+- `--max-bytes`: Sin descripción adicional; predeterminado: `2097152`.
+- `--session`: Identificador de una sesión de importación.
+- `--resume`: Continúa una sesión guardada.
+- `--refresh-source`: Ignora la caché y vuelve a descargar.
+- `--no-cache`: No lee ni escribe la caché de importación.
+- Modifica el sistema: sí.
+- Requiere privilegios elevados: no.
+- Códigos de salida: 0, 1.
+- Alias: `refresh-app`.
+
+Ejemplos:
+
+```bash
+nidoops refresh-compose immich-custom https://ejemplo/compose.yaml
 ```
 
 ## Configuración
 
-### `homelab storage`
+### `nidoops storage`
 
 Decide qué guardar en el SSD y qué guardar en el NAS
 
-- Uso: `homelab storage`.
+- Uso: `nidoops storage`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -276,14 +356,14 @@ Decide qué guardar en el SSD y qué guardar en el NAS
 Ejemplos:
 
 ```bash
-homelab storage
+nidoops storage
 ```
 
-### `homelab config`
+### `nidoops config`
 
 Lee, valida, compara, importa y modifica configuración
 
-- Uso: `homelab config ACCIÓN ...`.
+- Uso: `nidoops config ACCIÓN ...`.
 - Subcomandos: `show`, `list`, `get`, `validate`, `set`, `unset`, `diff`, `edit`, `export`, `import`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
@@ -292,15 +372,15 @@ Lee, valida, compara, importa y modifica configuración
 Ejemplos:
 
 ```bash
-homelab config get storage.mode
-homelab config set storage.mode hybrid
+nidoops config get storage.mode
+nidoops config set storage.mode hybrid
 ```
 
-### `homelab ip`
+### `nidoops ip`
 
 Ejecuta el asistente de red
 
-- Uso: `homelab ip`.
+- Uso: `nidoops ip`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: sí.
 - Códigos de salida: 0, 1.
@@ -308,14 +388,14 @@ Ejecuta el asistente de red
 Ejemplos:
 
 ```bash
-homelab ip
+nidoops ip
 ```
 
-### `homelab nas`
+### `nidoops nas`
 
 Ejecuta el asistente de montaje NAS
 
-- Uso: `homelab nas`.
+- Uso: `nidoops nas`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: sí.
 - Códigos de salida: 0, 1.
@@ -323,16 +403,16 @@ Ejecuta el asistente de montaje NAS
 Ejemplos:
 
 ```bash
-homelab nas
+nidoops nas
 ```
 
 ## Dominios
 
-### `homelab domains`
+### `nidoops domains`
 
 Prepara nombres locales, certificados y accesos mediante Nginx Proxy Manager
 
-- Uso: `homelab domains [--configure]`.
+- Uso: `nidoops domains [--configure]`.
 - `--configure`: Configura dominios antes de reconciliar.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
@@ -341,17 +421,17 @@ Prepara nombres locales, certificados y accesos mediante Nginx Proxy Manager
 Ejemplos:
 
 ```bash
-homelab domains
-homelab domains --configure
+nidoops domains
+nidoops domains --configure
 ```
 
 ## Mantenimiento
 
-### `homelab pull`
+### `nidoops pull`
 
 Descarga las imágenes seleccionadas
 
-- Uso: `homelab pull`.
+- Uso: `nidoops pull`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -359,14 +439,14 @@ Descarga las imágenes seleccionadas
 Ejemplos:
 
 ```bash
-homelab pull
+nidoops pull
 ```
 
-### `homelab start`
+### `nidoops start`
 
 Arranca las aplicaciones seleccionadas
 
-- Uso: `homelab start`.
+- Uso: `nidoops start`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -374,14 +454,14 @@ Arranca las aplicaciones seleccionadas
 Ejemplos:
 
 ```bash
-homelab start
+nidoops start
 ```
 
-### `homelab stop`
+### `nidoops stop`
 
 Detiene las aplicaciones instaladas
 
-- Uso: `homelab stop`.
+- Uso: `nidoops stop`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -389,16 +469,16 @@ Detiene las aplicaciones instaladas
 Ejemplos:
 
 ```bash
-homelab stop
+nidoops stop
 ```
 
 ## Backups
 
-### `homelab backup`
+### `nidoops backup`
 
 Crea copias de seguridad o prepara su destino
 
-- Uso: `homelab backup [--init] [app_id]`.
+- Uso: `nidoops backup [--init] [app_id]`.
 - `app_id`: Aplicación concreta; por defecto, todas las activas.
 - `--init`: Inicializa explícitamente el repositorio Restic.
 - Modifica el sistema: sí.
@@ -408,15 +488,15 @@ Crea copias de seguridad o prepara su destino
 Ejemplos:
 
 ```bash
-homelab backup
-homelab backup pihole
+nidoops backup
+nidoops backup pihole
 ```
 
-### `homelab restore`
+### `nidoops restore`
 
 Comprueba una copia de seguridad o recupera tus datos
 
-- Uso: `homelab restore [--verify-only] app_id source`.
+- Uso: `nidoops restore [--verify-only] app_id source`.
 - `app_id`: Sin descripción adicional.
 - `source`: Sin descripción adicional.
 - `--verify-only`: Verifica sin restaurar.
@@ -427,16 +507,16 @@ Comprueba una copia de seguridad o recupera tus datos
 Ejemplos:
 
 ```bash
-homelab restore pihole /ruta/backup
+nidoops restore pihole /ruta/backup
 ```
 
 ## Instalación permanente
 
-### `homelab timers`
+### `nidoops timers`
 
 Activa las copias, actualizaciones y comprobaciones automáticas
 
-- Uso: `homelab timers`.
+- Uso: `nidoops timers`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: sí.
 - Códigos de salida: 0, 1.
@@ -444,14 +524,14 @@ Activa las copias, actualizaciones y comprobaciones automáticas
 Ejemplos:
 
 ```bash
-homelab timers
+nidoops timers
 ```
 
-### `homelab self`
+### `nidoops self`
 
-Instala, comprueba o recupera la versión permanente de HomeLab
+Instala, comprueba o recupera la versión permanente de NidoOps
 
-- Uso: `homelab self ACCIÓN ...`.
+- Uso: `nidoops self ACCIÓN ...`.
 - Subcomandos: `install`, `update`, `status`, `rollback`, `verify`, `prune`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: sí.
@@ -461,17 +541,17 @@ Instala, comprueba o recupera la versión permanente de HomeLab
 Ejemplos:
 
 ```bash
-homelab self status
-homelab self rollback
+nidoops self status
+nidoops self rollback
 ```
 
 ## Desarrollo
 
-### `homelab validate`
+### `nidoops validate`
 
 Ejecuta las validaciones del repositorio
 
-- Uso: `homelab validate [{fast,integration,all}]`.
+- Uso: `nidoops validate [{fast,integration,all}]`.
 - `suite`: Sin descripción adicional; valores: `fast`, `integration`, `all`; predeterminado: `all`.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
@@ -480,14 +560,14 @@ Ejecuta las validaciones del repositorio
 Ejemplos:
 
 ```bash
-homelab validate fast
+nidoops validate fast
 ```
 
-### `homelab validate-app`
+### `nidoops validate-app`
 
 Valida un módulo de aplicación
 
-- Uso: `homelab validate-app app_id`.
+- Uso: `nidoops validate-app app_id`.
 - `app_id`: Sin descripción adicional.
 - Modifica el sistema: no.
 - Requiere privilegios elevados: no.
@@ -496,14 +576,14 @@ Valida un módulo de aplicación
 Ejemplos:
 
 ```bash
-homelab validate-app pihole
+nidoops validate-app pihole
 ```
 
-### `homelab test-app`
+### `nidoops test-app`
 
 Prueba un módulo en un perfil simulado
 
-- Uso: `homelab test-app app_id [{local,hybrid}]`.
+- Uso: `nidoops test-app app_id [{local,hybrid}]`.
 - `app_id`: Sin descripción adicional.
 - `mode`: Sin descripción adicional; valores: `local`, `hybrid`; predeterminado: `local`.
 - Modifica el sistema: no.
@@ -513,14 +593,14 @@ Prueba un módulo en un perfil simulado
 Ejemplos:
 
 ```bash
-homelab test-app pihole local
+nidoops test-app pihole local
 ```
 
-### `homelab scaffold`
+### `nidoops scaffold`
 
 Crea un módulo desde una plantilla
 
-- Uso: `homelab scaffold [--name NAME] [--description DESCRIPTION]
+- Uso: `nidoops scaffold [--name NAME] [--description DESCRIPTION]
                         [--category CATEGORY] [--homepage HOMEPAGE]
                         [--image IMAGE] [--port PORT]
                         [--repository REPOSITORY]
@@ -545,14 +625,14 @@ Crea un módulo desde una plantilla
 Ejemplos:
 
 ```bash
-homelab scaffold demo web-simple
+nidoops scaffold demo web-simple
 ```
 
-### `homelab docs`
+### `nidoops docs`
 
 Regenera la documentación derivada
 
-- Uso: `homelab docs`.
+- Uso: `nidoops docs`.
 - Modifica el sistema: sí.
 - Requiere privilegios elevados: no.
 - Códigos de salida: 0, 1.
@@ -560,5 +640,5 @@ Regenera la documentación derivada
 Ejemplos:
 
 ```bash
-homelab docs
+nidoops docs
 ```

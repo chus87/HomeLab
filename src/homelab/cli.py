@@ -32,7 +32,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ui.finalize_error(exc, command="argumentos")
         else:
             parser.print_usage(sys.stderr)
-            print(f"homelab: error: {exc}", file=sys.stderr)
+            print(f"nidoops: error: {exc}", file=sys.stderr)
         return exc.exit_code
     canonical_command = getattr(args, "command_spec_name", None) or args.command
     if canonical_command is None:
@@ -109,8 +109,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             exit_code=6,
             retryable=True,
             code=ErrorCode.CANCELLED,
-            hint="Puedes reanudarla con `homelab operations resume latest` cuando sea seguro.",
-            suggested_command="homelab operations resume latest",
+            hint="Puedes reanudarla con `nidoops operations resume latest` cuando sea seguro.",
+            suggested_command="nidoops operations resume latest",
         )
         ui.error(str(error))
         ui.finalize_error(error, command=canonical_command)
@@ -120,8 +120,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"Error no controlado: {type(exc).__name__}: {exc}",
             code=ErrorCode.INTERNAL_ERROR,
             cause=f"{type(exc).__name__}: {exc}",
-            hint="Ejecuta `homelab doctor` y revisa los logs.",
-            suggested_command="homelab doctor",
+            hint="Ejecuta `nidoops doctor` y revisa los logs.",
+            suggested_command="nidoops doctor",
         )
         ui.error(str(error))
         ui.finalize_error(error, command=canonical_command)

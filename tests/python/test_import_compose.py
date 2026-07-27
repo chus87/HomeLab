@@ -21,6 +21,7 @@ from homelab.importer import (
     ComposeAnalysis,
     ComposeAnalyzer,
     ComposeSourceLoader,
+    ComposeProjectSpec,
     ComposeVariable,
     ImportAnswers,
     ImportComposeService,
@@ -411,14 +412,14 @@ services:
     analysis = analyse(raw)
     codes = {item.code for item in analysis.findings}
     assert codes >= {
-        "UNSUPPORTED_INCLUDE", "UNSUPPORTED_EXTENDS", "EXTERNAL_SECRETS", "EXTERNAL_CONFIGS",
-        "SERVICE_WITHOUT_IMAGE", "BUILD_CONTEXT", "EXTERNAL_ENV_FILE", "EXTERNAL_LABEL_FILE",
-        "UNSAFE_NETWORK_MODE", "UNSAFE_PID", "UNSAFE_IPC", "PRIVILEGED_CONTAINER", "DEVICE_ACCESS",
-        "ADDED_CAPABILITIES", "UNCONFINED_SECURITY", "UNSAFE_HOST_MOUNT", "ABSOLUTE_HOST_MOUNT",
+        "EXTERNAL_INCLUDE", "EXTERNAL_EXTENDS", "EXTERNAL_SECRETS", "EXTERNAL_CONFIGS",
+        "BUILD_CONTEXT", "ENV_FILES", "LABEL_FILE", "CUSTOM_NETWORK_MODE",
+        "CUSTOM_PID_NAMESPACE", "CUSTOM_IPC_NAMESPACE", "PRIVILEGED_CONTAINER", "DEVICE_ACCESS",
+        "ADDED_CAPABILITIES", "DOCKER_SOCKET_ACCESS", "ABSOLUTE_HOST_MOUNT",
         "UNSUPPORTED_MOUNT", "CONTAINER_NAME", "VOLUMES_FROM", "ENGINE_API_ACCESS",
         "OOM_KILL_DISABLED", "CUSTOM_SYSCTLS", "SERVICE_LABELS", "CUSTOM_SECURITY_OPTIONS",
     }
-    assert analysis.blockers
+    assert not analysis.blockers
     assert {item.code for item in analysis.confirmations} >= {"ADDED_CAPABILITIES", "CUSTOM_SYSCTLS", "CUSTOM_SECURITY_OPTIONS"}
     assert any(item.protocol == "udp" for item in analysis.ports)
     assert any(item.role == "cache" for item in analysis.services)
@@ -466,8 +467,8 @@ volumes: {cache: {}, logs: {}, settings: {}, work: {}}
 # Wizard
 
 def test_wizard_rejects_blockers_and_invalid_id() -> None:
-    blocked = analyse(b"services: {web: {build: .}}")
-    with pytest.raises(ValidationError, match="estudio manual"):
+    blocked = analyse(b"services: {web: {environment: {X: y}}}")
+    with pytest.raises(ValidationError, match="incompleto"):
         ImportWizard(ScriptedPrompt([])).resolve(blocked, ImportRequest(source="x"))
     with pytest.raises(ValidationError, match="minúsculas"):
         ImportWizard(ScriptedPrompt(["BAD ID"])).resolve(analyse(), ImportRequest(source="x"))
@@ -503,7 +504,7 @@ volumes: {data: {}}
     analysis = analyse(raw)
     prompt = ScriptedPrompt([
         "demo", "Demo", "Aplicación", "https://example.com/", "public",
-        "app", "8088", "local", "value", "1.2.3", True, False,
+        "app", "8088", "preserve", "local", "value", "1.2.3", False,
     ])
     answers = ImportWizard(prompt).resolve(analysis, ImportRequest(source="x"))
     assert answers.proxy_service == "app"
@@ -539,7 +540,7 @@ def test_wizard_errors_for_proxy_storage_variable_image_and_risk() -> None:
 
     risk = analyse(b"services: {web: {image: nginx:1, cap_add: [NET_ADMIN]}}")
     with pytest.raises(ValidationError, match="ADDED_CAPABILITIES"):
-        ImportWizard(ScriptedPrompt([False])).resolve(risk, request)
+        ImportWizard(ScriptedPrompt(["cancel"])).resolve(risk, request)
 
 
 def test_wizard_prefilled_and_local_homepage() -> None:
@@ -611,7 +612,7 @@ def test_generator_success_dry_run_existing_and_cleanup(tmp_path: Path, monkeypa
     machine_report = json.loads((destination / "IMPORT_REPORT.json").read_text())
     assert machine_report["source"]["sha256"] == analysis.source.sha256
     assert machine_report["application"]["access"] == "lan"
-    assert machine_report["limitations"]
+    assert machine_report["risk_decisions"] == []
     with pytest.raises(ValidationError, match="Ya existe"):
         generator.generate(analysis, answers)
 
@@ -662,12 +663,12 @@ services:
 
 
 def test_generator_report_without_findings_and_image_errors(tmp_path: Path) -> None:
-    analysis = ComposeAnalysis(source_document(b""), "a", (), (), (), (), (), {"services": {}})
+    analysis = ComposeAnalysis(source_document(b""), "a", (), (), (), (), (), ComposeProjectSpec("a", (), {"services": {}}))
     answers = ImportAnswers("a", "A", "D", "other", "https://e.test/", AccessMode.NONE, "", 0, {}, {}, {}, frozenset(), frozenset(), False)
     report = ModuleGenerator._report(analysis, answers)
     assert "No se han encontrado" in report
-    with pytest.raises(ValidationError, match="falta una imagen"):
-        ModuleGenerator._versions(analysis, answers, {"services": {"web": {}}})
+    versions = ModuleGenerator._versions(analysis, answers, {"services": {"web": {}}})
+    assert versions["images"] == []
 
 
 # Service/use case/CLI adapter
@@ -700,9 +701,10 @@ def test_pairs_and_review() -> None:
     runtime = SimpleNamespace(ui=ui)
     _review(cast(object, runtime), analyse())
     assert any(kind == "table" for kind, _ in ui.messages)
-    blocked = analyse(b"services: {web: {build: .}}")
-    _review(cast(object, runtime), blocked)
-    assert any(kind == "warning" for kind, _ in ui.messages)
+    reviewed = analyse(b"services: {web: {build: .}}")
+    _review(cast(object, runtime), reviewed)
+    assert any(kind == "ok" for kind, _ in ui.messages)
+    assert any(kind == "table" for kind, _ in ui.messages)
 
 
 def test_cmd_import_compose_builds_request_and_outputs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -782,7 +784,7 @@ volumes: {first: {}, second: {}}
 def test_wizard_remaining_decision_edges() -> None:
     local_analysis = analyse(local=True)
     assert _default_homepage(local_analysis) == "https://example.invalid/"
-    empty_analysis = ComposeAnalysis(source_document(b""), "empty", (), (), (), (), (), {"services": {}})
+    empty_analysis = ComposeAnalysis(source_document(b""), "empty", (), (), (), (), (), ComposeProjectSpec("empty", (), {"services": {}}))
     assert _best_proxy(empty_analysis) == ("", 0)
 
     base = analyse(b"services: {web: {image: nginx:1, volumes: [config:/config]}}\nvolumes: {config: {}}")
@@ -855,7 +857,7 @@ volumes: {ghost: {}}
 
 
 def test_review_without_findings_and_json_lines(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    empty = ComposeAnalysis(source_document(b""), "empty", (), (), (), (), (), {"services": {}})
+    empty = ComposeAnalysis(source_document(b""), "empty", (), (), (), (), (), ComposeProjectSpec("empty", (), {"services": {}}))
     ui = DummyUi()
     _review(cast(object, SimpleNamespace(ui=ui)), empty)
     assert not any(kind == "table" for kind, _ in ui.messages)
@@ -905,7 +907,7 @@ def test_interactive_import_compose_human_flow(tmp_path: Path) -> None:
 
     runtime.context.dry_run = True
     InteractiveActions(cast(object, runtime), ScriptedPrompt(["https://example.com/compose.yaml"])).import_compose()
-    no_findings = ComposeAnalysis(source_document(b""), "empty", (), (), (), (), (), {"services": {}})
+    no_findings = ComposeAnalysis(source_document(b""), "empty", (), (), (), (), (), ComposeProjectSpec("empty", (), {"services": {}}))
     quiet_result = ImportResult(no_findings, None, "analysed", None)
     class QuietUseCase:
         def execute(self, _request: ImportRequest, **kwargs: object) -> ImportResult:

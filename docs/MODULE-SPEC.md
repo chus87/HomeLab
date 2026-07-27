@@ -372,10 +372,10 @@ crea un backup previo, ejecuta el healthcheck y recupera ese backup si falla.
 Un módulo está listo cuando supera:
 
 ```bash
-homelab validate-app <id>
-homelab test-app <id> local
-homelab test-app <id> hybrid
-homelab validate
+nidoops validate-app <id>
+nidoops test-app <id> local
+nidoops test-app <id> hybrid
+nidoops validate
 ```
 
 Además debe probarse en una máquina o VM antes de marcarlo como `active`.

@@ -316,8 +316,11 @@ def test_check_ports_and_configure(tmp_path: Path, monkeypatch) -> None:
     executor = bare(tmp_path)
     module_dir = tmp_path / "module"
     module_dir.mkdir()
-    for name, content in (("compose.yaml", "services: {}"), ("app.json", "{}"), ("versions.json", "{}"), ("nginx-advanced.conf", "x")):
+    for name, content in (("compose.yaml", "services: {}"), ("app.json", "{}"), ("versions.json", "{}"), ("nginx-advanced.conf", "x"), ("env.example", "A="), ("IMPORT_REPORT.md", "report"), ("IMPORT_SNAPSHOT.json", "{}"), ("BACKUP_STRATEGIES.json", "{}")):
         (module_dir / name).write_text(content)
+    external = module_dir / "external"
+    external.mkdir()
+    (external / "config.yml").write_text("x: 1")
     module = SimpleNamespace(
         host_ports=(SimpleNamespace(port=0, protocol="tcp"), SimpleNamespace(port=12345, protocol="udp")),
         compose_file=module_dir / "compose.yaml",
@@ -367,6 +370,12 @@ def test_check_ports_and_configure(tmp_path: Path, monkeypatch) -> None:
     result = executor._configure("demo", "2.0")
     assert result == (app_dir, paths, True)
     assert (app_dir / "nginx-advanced.conf").is_file()
+    assert (app_dir / "external/config.yml").is_file()
+    assert (app_dir / "env.example").is_file()
+    unsafe = external / "unsafe"
+    unsafe.symlink_to(tmp_path)
+    with pytest.raises(DockerError, match="enlace simbólico"):
+        executor._configure("demo", "2.0")
 
 
 def transaction(tmp_path: Path, *, action="install", installed_value=None) -> ApplyTransaction:

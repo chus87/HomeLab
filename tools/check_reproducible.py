@@ -12,7 +12,7 @@ from supply_chain import sha256
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-PREFIX = f"homelab-installer-{VERSION}"
+PREFIX = f"nidoops-{VERSION}"
 ARTIFACTS = (
     f"{PREFIX}.zip",
     f"{PREFIX}.zip.sha256",

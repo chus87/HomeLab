@@ -23,12 +23,12 @@
 - [ ] Restauración automática de al menos una aplicación.
 - [ ] Pérdida y regreso del NAS.
 - [ ] Reinicio del servidor.
-- [ ] `homelab self verify` y rollback del runtime.
+- [ ] `nidoops self verify` y rollback del runtime.
 - [ ] Dominios LAN y públicos.
 
 ## Documentación
 
-- [ ] `homelab docs` ejecutado.
+- [ ] `nidoops docs` ejecutado.
 - [ ] README actualizado.
 - [ ] Módulos nuevos documentados.
 - [ ] Notas de release escritas.

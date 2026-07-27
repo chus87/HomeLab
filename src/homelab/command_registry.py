@@ -192,8 +192,11 @@ def _scaffold(parser: argparse.ArgumentParser) -> None:
 
 
 
-def _import_compose(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("source", help="URL HTTPS o ruta local del archivo Compose")
+def _import_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("source", help="URL HTTPS o ruta local del archivo Compose principal")
+    parser.add_argument("--override", dest="import_overrides", action="append", default=[], help="Compose adicional; se aplica en el orden indicado")
+    parser.add_argument("--profile", dest="import_profiles", action="append", default=[], help="Perfil de Compose que quieres activar")
+    parser.add_argument("--files-dir", dest="import_files_dir", help="Carpeta con .env, configs, secrets, Dockerfile u otros archivos asociados")
     parser.add_argument("--app-id", dest="import_app_id")
     parser.add_argument("--name", dest="import_name")
     parser.add_argument("--description", dest="import_description")
@@ -206,10 +209,25 @@ def _import_compose(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--value", dest="import_value", action="append", default=[], metavar="VARIABLE=VALOR")
     parser.add_argument("--image-tag", dest="import_image_tag", action="append", default=[], metavar="SERVICIO=ETIQUETA")
     parser.add_argument("--accept-risk", dest="import_accept_risk", action="append", default=[], metavar="CÓDIGO")
+    parser.add_argument("--risk-action", dest="import_risk_action", action="append", default=[], metavar="CÓDIGO=ACCIÓN")
+    parser.add_argument("--risk-reason", dest="import_risk_reason", action="append", default=[], metavar="CÓDIGO=MOTIVO")
     parser.add_argument("--keep-port", dest="import_keep_port", action="append", default=[], metavar="SERVICIO:PUERTO/PROTOCOLO")
-    parser.add_argument("--activate", dest="import_activate", action="store_true", help="Deja el módulo visible en el catálogo tras generarlo")
+    parser.add_argument("--activate", dest="import_activate", action="store_true", help="Deja el módulo visible tras generarlo")
     parser.add_argument("--allow-http", dest="import_allow_http", action="store_true", help="Permite HTTP sin cifrar; no recomendado")
     parser.add_argument("--max-bytes", dest="import_max_bytes", type=int, default=2 * 1024 * 1024)
+    parser.add_argument("--session", dest="import_session", help="Identificador de una sesión de importación")
+    parser.add_argument("--resume", dest="import_resume", action="store_true", help="Continúa una sesión guardada")
+    parser.add_argument("--refresh-source", dest="import_refresh", action="store_true", help="Ignora la caché y vuelve a descargar")
+    parser.add_argument("--no-cache", dest="import_no_cache", action="store_true", help="No lee ni escribe la caché de importación")
+
+
+def _import_compose(parser: argparse.ArgumentParser) -> None:
+    _import_options(parser)
+
+
+def _refresh_compose(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("refresh_app_id", help="Aplicación importada que quieres actualizar")
+    _import_options(parser)
 
 def _self(parser: argparse.ArgumentParser) -> None:
     sub = parser.add_subparsers(dest="self_action", metavar="ACCIÓN")
@@ -234,36 +252,37 @@ def _autocomplete(parser: argparse.ArgumentParser) -> None:
 
 
 _COMMANDS: tuple[CommandSpec, ...] = (
-    CommandSpec("menu", "Abre el menú interactivo por categorías", CommandCategory.INTERFACE, _noop, interactive=True, examples=("homelab menu",)),
-    CommandSpec("guided", "Ejecuta el asistente guiado de instalación", CommandCategory.INSTALLATION, _noop, interactive=True, destructive=True, examples=("homelab guided",)),
-    CommandSpec("status", "Resumen rápido del estado del sistema", CommandCategory.DIAGNOSTICS, _status, examples=("homelab status", "homelab --json status"), exit_codes=(0, 1, 2, 3, 4)),
-    CommandSpec("doctor", "Revisa el sistema con detalle y explica cómo resolver cada problema", CommandCategory.DIAGNOSTICS, _doctor, examples=("homelab doctor preflight", "homelab doctor full"), exit_codes=(0, 1, 2, 3, 4)),
-    CommandSpec("plan", "Te enseña qué va a cambiar antes de tocar el sistema", CommandCategory.OPERATIONS, _plan, examples=("homelab plan", "homelab plan --save plan.json")),
-    CommandSpec("apply", "Aplica los cambios aprobados o continúa una operación interrumpida", CommandCategory.OPERATIONS, _apply, destructive=True, examples=("homelab apply", "homelab apply --resume latest"), exit_codes=(0, 1, 3, 5, 6, 8, 75)),
-    CommandSpec("operations", "Consulta trabajos anteriores, continúa uno interrumpido o deshaz cambios", CommandCategory.OPERATIONS, _operations, destructive=True, examples=("homelab operations list", "homelab operations rollback OP_ID")),
-    CommandSpec("apps", "Elige aplicaciones y activa solo las funciones que necesitas", CommandCategory.APPLICATIONS, _apps, destructive=True, examples=("homelab apps list", "homelab apps enable pihole")),
-    CommandSpec("versions", "Consulta versiones y elige cuál quieres instalar", CommandCategory.APPLICATIONS, _versions, destructive=True, examples=("homelab versions check", "homelab versions set pihole 2026.01")),
-    CommandSpec("catalog", "Muestra el catálogo validado", CommandCategory.APPLICATIONS, _noop, examples=("homelab catalog", "homelab --json catalog")),
-    CommandSpec("storage", "Decide qué guardar en el SSD y qué guardar en el NAS", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, examples=("homelab storage",)),
-    CommandSpec("config", "Lee, valida, compara, importa y modifica configuración", CommandCategory.CONFIGURATION, _config, destructive=True, examples=("homelab config get storage.mode", "homelab config set storage.mode hybrid")),
-    CommandSpec("ip", "Ejecuta el asistente de red", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, requires_root=True, examples=("homelab ip",)),
-    CommandSpec("nas", "Ejecuta el asistente de montaje NAS", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, requires_root=True, examples=("homelab nas",)),
-    CommandSpec("domains", "Prepara nombres locales, certificados y accesos mediante Nginx Proxy Manager", CommandCategory.DOMAINS, _domains, destructive=True, examples=("homelab domains", "homelab domains --configure")),
-    CommandSpec("pull", "Descarga las imágenes seleccionadas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("homelab pull",)),
-    CommandSpec("start", "Arranca las aplicaciones seleccionadas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("homelab start",)),
-    CommandSpec("stop", "Detiene las aplicaciones instaladas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("homelab stop",)),
-    CommandSpec("backup", "Crea copias de seguridad o prepara su destino", CommandCategory.BACKUPS, _backup, destructive=True, examples=("homelab backup", "homelab backup pihole")),
-    CommandSpec("restore", "Comprueba una copia de seguridad o recupera tus datos", CommandCategory.BACKUPS, _restore, destructive=True, examples=("homelab restore pihole /ruta/backup",)),
-    CommandSpec("timers", "Activa las copias, actualizaciones y comprobaciones automáticas", CommandCategory.RUNTIME, _noop, destructive=True, requires_root=True, examples=("homelab timers",)),
-    CommandSpec("self", "Instala, comprueba o recupera la versión permanente de HomeLab", CommandCategory.RUNTIME, _self, aliases=("install-self",), destructive=True, requires_root=True, examples=("homelab self status", "homelab self rollback")),
-    CommandSpec("tui", "Abre la interfaz avanzada opcional", CommandCategory.INTERFACE, _noop, interactive=True, examples=("homelab tui",)),
-    CommandSpec("autocomplete", "Genera autocompletado desde el registro de comandos", CommandCategory.INTERFACE, _autocomplete, examples=("homelab autocomplete bash",)),
-    CommandSpec("validate", "Ejecuta las validaciones del repositorio", CommandCategory.DEVELOPMENT, _validate, examples=("homelab validate fast",)),
-    CommandSpec("validate-app", "Valida un módulo de aplicación", CommandCategory.DEVELOPMENT, _validate_app, examples=("homelab validate-app pihole",)),
-    CommandSpec("test-app", "Prueba un módulo en un perfil simulado", CommandCategory.DEVELOPMENT, _test_app, examples=("homelab test-app pihole local",)),
-    CommandSpec("scaffold", "Crea un módulo desde una plantilla", CommandCategory.DEVELOPMENT, _scaffold, destructive=True, examples=("homelab scaffold demo web-simple",)),
-    CommandSpec("import-compose", "Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecutarla", CommandCategory.APPLICATIONS, _import_compose, aliases=("import-app",), interactive=True, destructive=True, examples=("homelab import-compose https://ejemplo/compose.yaml", "homelab import-compose ./compose.yaml --dry-run")),
-    CommandSpec("docs", "Regenera la documentación derivada", CommandCategory.DEVELOPMENT, _noop, destructive=True, examples=("homelab docs",)),
+    CommandSpec("menu", "Abre el menú interactivo por categorías", CommandCategory.INTERFACE, _noop, interactive=True, examples=("nidoops menu",)),
+    CommandSpec("guided", "Ejecuta el asistente guiado de instalación", CommandCategory.INSTALLATION, _noop, interactive=True, destructive=True, examples=("nidoops guided",)),
+    CommandSpec("status", "Resumen rápido del estado del sistema", CommandCategory.DIAGNOSTICS, _status, examples=("nidoops status", "nidoops --json status"), exit_codes=(0, 1, 2, 3, 4)),
+    CommandSpec("doctor", "Revisa el sistema con detalle y explica cómo resolver cada problema", CommandCategory.DIAGNOSTICS, _doctor, examples=("nidoops doctor preflight", "nidoops doctor full"), exit_codes=(0, 1, 2, 3, 4)),
+    CommandSpec("plan", "Te enseña qué va a cambiar antes de tocar el sistema", CommandCategory.OPERATIONS, _plan, examples=("nidoops plan", "nidoops plan --save plan.json")),
+    CommandSpec("apply", "Aplica los cambios aprobados o continúa una operación interrumpida", CommandCategory.OPERATIONS, _apply, destructive=True, examples=("nidoops apply", "nidoops apply --resume latest"), exit_codes=(0, 1, 3, 5, 6, 8, 75)),
+    CommandSpec("operations", "Consulta trabajos anteriores, continúa uno interrumpido o deshaz cambios", CommandCategory.OPERATIONS, _operations, destructive=True, examples=("nidoops operations list", "nidoops operations rollback OP_ID")),
+    CommandSpec("apps", "Elige aplicaciones y activa solo las funciones que necesitas", CommandCategory.APPLICATIONS, _apps, destructive=True, examples=("nidoops apps list", "nidoops apps enable pihole")),
+    CommandSpec("versions", "Consulta versiones y elige cuál quieres instalar", CommandCategory.APPLICATIONS, _versions, destructive=True, examples=("nidoops versions check", "nidoops versions set pihole 2026.01")),
+    CommandSpec("catalog", "Muestra el catálogo validado", CommandCategory.APPLICATIONS, _noop, examples=("nidoops catalog", "nidoops --json catalog")),
+    CommandSpec("storage", "Decide qué guardar en el SSD y qué guardar en el NAS", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, examples=("nidoops storage",)),
+    CommandSpec("config", "Lee, valida, compara, importa y modifica configuración", CommandCategory.CONFIGURATION, _config, destructive=True, examples=("nidoops config get storage.mode", "nidoops config set storage.mode hybrid")),
+    CommandSpec("ip", "Ejecuta el asistente de red", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, requires_root=True, examples=("nidoops ip",)),
+    CommandSpec("nas", "Ejecuta el asistente de montaje NAS", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, requires_root=True, examples=("nidoops nas",)),
+    CommandSpec("domains", "Prepara nombres locales, certificados y accesos mediante Nginx Proxy Manager", CommandCategory.DOMAINS, _domains, destructive=True, examples=("nidoops domains", "nidoops domains --configure")),
+    CommandSpec("pull", "Descarga las imágenes seleccionadas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("nidoops pull",)),
+    CommandSpec("start", "Arranca las aplicaciones seleccionadas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("nidoops start",)),
+    CommandSpec("stop", "Detiene las aplicaciones instaladas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("nidoops stop",)),
+    CommandSpec("backup", "Crea copias de seguridad o prepara su destino", CommandCategory.BACKUPS, _backup, destructive=True, examples=("nidoops backup", "nidoops backup pihole")),
+    CommandSpec("restore", "Comprueba una copia de seguridad o recupera tus datos", CommandCategory.BACKUPS, _restore, destructive=True, examples=("nidoops restore pihole /ruta/backup",)),
+    CommandSpec("timers", "Activa las copias, actualizaciones y comprobaciones automáticas", CommandCategory.RUNTIME, _noop, destructive=True, requires_root=True, examples=("nidoops timers",)),
+    CommandSpec("self", "Instala, comprueba o recupera la versión permanente de NidoOps", CommandCategory.RUNTIME, _self, aliases=("install-self",), destructive=True, requires_root=True, examples=("nidoops self status", "nidoops self rollback")),
+    CommandSpec("tui", "Abre la interfaz avanzada opcional", CommandCategory.INTERFACE, _noop, interactive=True, examples=("nidoops tui",)),
+    CommandSpec("autocomplete", "Genera autocompletado desde el registro de comandos", CommandCategory.INTERFACE, _autocomplete, examples=("nidoops autocomplete bash",)),
+    CommandSpec("validate", "Ejecuta las validaciones del repositorio", CommandCategory.DEVELOPMENT, _validate, examples=("nidoops validate fast",)),
+    CommandSpec("validate-app", "Valida un módulo de aplicación", CommandCategory.DEVELOPMENT, _validate_app, examples=("nidoops validate-app pihole",)),
+    CommandSpec("test-app", "Prueba un módulo en un perfil simulado", CommandCategory.DEVELOPMENT, _test_app, examples=("nidoops test-app pihole local",)),
+    CommandSpec("scaffold", "Crea un módulo desde una plantilla", CommandCategory.DEVELOPMENT, _scaffold, destructive=True, examples=("nidoops scaffold demo web-simple",)),
+    CommandSpec("import-compose", "Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecutarla", CommandCategory.APPLICATIONS, _import_compose, aliases=("import-app",), interactive=True, destructive=True, examples=("nidoops import-compose https://ejemplo/compose.yaml", "nidoops import-compose ./compose.yaml --dry-run")),
+    CommandSpec("refresh-compose", "Compara una nueva versión de un Compose importado y prepara un borrador de actualización", CommandCategory.APPLICATIONS, _refresh_compose, aliases=("refresh-app",), interactive=True, destructive=True, examples=("nidoops refresh-compose immich-custom https://ejemplo/compose.yaml",)),
+    CommandSpec("docs", "Regenera la documentación derivada", CommandCategory.DEVELOPMENT, _noop, destructive=True, examples=("nidoops docs",)),
     CommandSpec("internal", "Acciones internas de systemd", CommandCategory.INTERNAL, _internal, destructive=True, requires_root=True, hidden=True),
 )
 
@@ -287,7 +306,7 @@ def grouped_commands(*, include_hidden: bool = False) -> dict[CommandCategory, t
 
 
 def _argument_documentation(spec: CommandSpec) -> tuple[str, ...]:
-    parser = argparse.ArgumentParser(prog=f"homelab {spec.name}", add_help=False)
+    parser = argparse.ArgumentParser(prog=f"nidoops {spec.name}", add_help=False)
     spec.configure_parser(parser)
     rows = [f"- Uso: `{parser.format_usage().removeprefix('usage: ').strip()}`."]
     for action in parser._actions:
@@ -326,7 +345,7 @@ def render_command_reference(specs: Iterable[CommandSpec] | None = None) -> str:
     for category, items in categories.items():
         lines.extend((f"## {category.value.capitalize()}", ""))
         for spec in items:
-            lines.extend((f"### `homelab {spec.name}`", "", spec.description, ""))
+            lines.extend((f"### `nidoops {spec.name}`", "", spec.description, ""))
             lines.extend(_argument_documentation(spec))
             lines.append(f"- Modifica el sistema: {'sí' if spec.modifies_system else 'no'}.")
             lines.append(f"- Requiere privilegios elevados: {'sí' if spec.requires_root else 'no'}.")

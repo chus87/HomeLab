@@ -3,10 +3,10 @@
 ## 1. Preparar el paquete
 
 ```bash
-unzip HomeLab-5.0.0.zip
-cd HomeLab-5.0.0
-chmod +x homelab
-./homelab validate
+unzip NidoOps-6.0.0.zip
+cd NidoOps-6.0.0
+chmod +x nidoops
+./nidoops validate
 ```
 
 El lanzador usa el entorno virtual del runtime cuando existe. En una carpeta descargada puede usar Python del sistema si tiene las dependencias; en caso contrario ejecuta `bootstrap.sh`.
@@ -14,7 +14,7 @@ El lanzador usa el entorno virtual del runtime cuando existe. En una carpeta des
 ## 2. Ejecutar la instalación guiada
 
 ```bash
-./homelab guided
+./nidoops guided
 ```
 
 El asistente guía por:
@@ -46,7 +46,7 @@ El modo híbrido coloca datos voluminosos en `NAS/dockers/`, pero mantiene bases
 ## 5. Instalar el runtime permanente
 
 ```bash
-homelab self install
+nidoops self install
 ```
 
 Se crean:
@@ -57,15 +57,15 @@ Se crean:
 /usr/local/bin/homelab
 ```
 
-Después de comprobar `homelab self status` y `homelab doctor`, la carpeta descargada puede eliminarse.
+Después de comprobar `nidoops self status` y `nidoops doctor`, la carpeta descargada puede eliminarse.
 
 ## 6. Activar Restic (opcional)
 
 Después de configurar repositorio y fichero de contraseña:
 
 ```bash
-homelab backup --init
-homelab backup
+nidoops backup --init
+nidoops backup
 ```
 
 No ejecutes `--init` contra una ruta que ya contenga un repositorio distinto. El instalador registra y comprueba su identidad.

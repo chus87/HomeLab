@@ -4,6 +4,41 @@ Todos los cambios relevantes del proyecto se documentan en este archivo. El form
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-07-27
+
+### Añadido
+
+- Identidad de producto **NidoOps**, comando principal `nidoops` y compatibilidad con el lanzador histórico `homelab`.
+- Modelo tipado para proyectos, servicios, perfiles y referencias de ficheros de entorno.
+- Soporte seguro para `.env`, `env_file`, formatos Compose/raw, ficheros obligatorios y permisos de secretos.
+- Motor extensible de reglas y decisiones graduadas: conservar, eliminar, remapear, aportar archivos, revisar manualmente o cancelar.
+- Sesiones reanudables con estados explícitos para archivos y decisiones pendientes.
+- Importación de varios Compose, overrides, perfiles y archivos asociados revisados.
+- Actualización mediante `refresh-compose`, diff de seguridad y reutilización de autorizaciones únicamente cuando coincide su huella.
+- Estrategias de backup para PostgreSQL, MySQL/MariaDB, MongoDB, SQLite y datos generales.
+- Caché por contenido SHA-256 y presupuestos automatizados de rendimiento.
+- Pruebas deterministas de entradas variables, integridad, colisiones, interrupciones e invariantes arquitectónicas.
+
+### Cambiado
+
+- Las características especiales dejan de ser bloqueos genéricos y se presentan como decisiones explicadas al usuario.
+- Los secretos y `.env` permanecen en el directorio de ejecución y nunca se incorporan al catálogo o al ZIP.
+- Los archivos públicos asociados se copian atómicamente, sin colisiones, enlaces simbólicos ni cambios de contenido.
+- La ayuda, los ejemplos, el manual y la documentación generada utilizan el nombre NidoOps.
+- El umbral de cobertura continúa fijado en el 100 % de líneas y ramas.
+
+### Seguridad
+
+- Las autorizaciones avanzadas quedan ligadas al servicio, campo, valor y huella SHA-256 exactos.
+- Una actualización invalida cualquier autorización cuyo contenido haya cambiado.
+- La caché, los ficheros asociados y las copias se verifican antes de utilizarse.
+- Los rechazos absolutos se reservan a corrupción, traversal, enlaces peligrosos, SSRF, cambios durante la copia o falta de integridad.
+
+### Calidad
+
+- 508 pruebas con cobertura del 100 % de 10.746 sentencias y 2.832 ramas.
+- Campaña de 52 mutaciones críticas, todas detectadas.
+
 ## [5.0.0] - 2026-07-26
 
 ### Añadido

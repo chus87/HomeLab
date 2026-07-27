@@ -17,7 +17,7 @@ Pi-hole, Nginx Proxy Manager, backups o systemd. El núcleo descubre el módulo.
 ## 2. Generar el borrador
 
 ```bash
-homelab scaffold paperless-ngx web-postgres-redis
+nidoops scaffold paperless-ngx web-postgres-redis
 ```
 
 Se crea:
@@ -94,10 +94,10 @@ preparado.
 Prueba mínima:
 
 ```bash
-homelab backup APP
-homelab restore APP BACKUP --verify-only
-homelab restore APP BACKUP
-homelab doctor
+nidoops backup APP
+nidoops restore APP BACKUP --verify-only
+nidoops restore APP BACKUP
+nidoops doctor
 ```
 
 ## 10. Proxy y DNS
@@ -114,9 +114,9 @@ nginx-advanced.conf
 ## 11. Validar
 
 ```bash
-homelab validate-app paperless-ngx
-homelab test-app paperless-ngx local
-homelab test-app paperless-ngx hybrid
+nidoops validate-app paperless-ngx
+nidoops test-app paperless-ngx local
+nidoops test-app paperless-ngx hybrid
 ```
 
 El modo híbrido debe mantener local cualquier recurso que prohíba red.
@@ -137,7 +137,7 @@ El README del módulo debe incluir:
 Regenera el catálogo:
 
 ```bash
-homelab docs
+nidoops docs
 ```
 
 ## 13. Activar

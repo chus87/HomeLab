@@ -16,8 +16,8 @@ def run_tui(runtime: Runtime) -> int:
         from textual.widgets import Footer, Header, Label, ListItem, ListView, Static
     except ImportError as exc:
         raise MissingDependencyError(
-            "La TUI es opcional. Instálala con `pip install 'homelab-installer[tui]'`.",
-            suggested_command="pip install 'homelab-installer[tui]'",
+            "La TUI es opcional. Instálala con `pip install 'nidoops[tui]'`.",
+            suggested_command="pip install 'nidoops[tui]'",
         ) from exc
 
     controller = TuiController(runtime.application)
@@ -42,7 +42,7 @@ def run_tui(runtime: Runtime) -> int:
             yield Footer()
 
         def on_mount(self) -> None:
-            self.title = "HomeLab"
+            self.title = "NidoOps"
             self.sub_title = "Administración reutilizando la capa de aplicación"
             self.action_refresh_status()
 

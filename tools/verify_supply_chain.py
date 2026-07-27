@@ -13,7 +13,7 @@ from supply_chain import sha256
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-PREFIX = f"homelab-installer-{VERSION}"
+PREFIX = f"nidoops-{VERSION}"
 
 
 def run(script: str, *args: str) -> None:
@@ -37,7 +37,7 @@ def verify_sbom(path: Path, kind: str) -> None:
 
     if data.get("spdxVersion") != "SPDX-2.3":
         raise RuntimeError("SBOM SPDX inválido")
-    if data.get("name") != f"homelab-installer-{VERSION}":
+    if data.get("name") != f"nidoops-{VERSION}":
         raise RuntimeError("Versión incorrecta en SBOM SPDX")
     if not data.get("packages"):
         raise RuntimeError("SBOM SPDX sin paquetes")

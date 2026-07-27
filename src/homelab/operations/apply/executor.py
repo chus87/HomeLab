@@ -317,6 +317,16 @@ class ApplicationExecutor:
             shutil.copy2(advanced, app_dir / "nginx-advanced.conf")
         shutil.copy2(module.module_dir / "app.json", app_dir / "module.json")
         shutil.copy2(module.module_dir / "versions.json", app_dir / "versions.json")
+        external = module.module_dir / "external"
+        if external.is_dir():
+            for entry in external.rglob("*"):
+                if entry.is_symlink():
+                    raise DockerError(f"{app_id}: external contiene un enlace simbólico no permitido")
+            shutil.copytree(external, app_dir / "external", dirs_exist_ok=True, symlinks=False)
+        for optional_name in ("env.example", "IMPORT_REPORT.md", "IMPORT_SNAPSHOT.json", "BACKUP_STRATEGIES.json"):
+            optional = module.module_dir / optional_name
+            if optional.is_file():
+                shutil.copy2(optional, app_dir / optional_name)
         paths, uses_nas = self.storage.resolve_paths(app_id, self.catalog)
         self.storage.prepare_paths(app_id, self.catalog, paths)
 

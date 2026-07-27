@@ -25,10 +25,10 @@
 ## Procedimiento recomendado
 
 ```bash
-homelab self install
-homelab config validate
-homelab plan
-homelab doctor
+nidoops self install
+nidoops config validate
+nidoops plan
+nidoops doctor
 ```
 
 No borres las copias `.before-v4` y `.v31-backup` hasta verificar instalación, backup y restauración.
@@ -36,7 +36,7 @@ No borres las copias `.before-v4` y `.v31-backup` hasta verificar instalación, 
 ## Volver al runtime anterior
 
 ```bash
-homelab self rollback
+nidoops self rollback
 ```
 
 El rollback del runtime no revierte automáticamente datos de las aplicaciones ni migraciones ejecutadas por ellas. Antes de una actualización importante, crea un backup.

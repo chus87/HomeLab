@@ -17,6 +17,7 @@ case "$SUITE" in fast|integration|all) ;; *) echo 'Uso: tests/validate.sh [fast|
 printf '== Sintaxis Bash ==\n'
 find "$ROOT" -type f -name '*.sh' -not -path '*/dist/*' -print0 | xargs -0 -n1 bash -n
 bash -n "$ROOT/homelab"
+bash -n "$ROOT/nidoops"
 
 printf '== Python ==\n'
 PYTHONPYCACHEPREFIX="$VALIDATION_TMP/pycache" python3 -m compileall -q "$ROOT/src" "$ROOT/tools" "$ROOT/tests/python"
@@ -62,14 +63,14 @@ if [[ "$SUITE" == all ]]; then
     id "$user" >/dev/null 2>&1 || user=nobody
     command_prefix=(runuser -u "$user" -- env -u SUDO_USER USER="$user" LOGNAME="$user")
   fi
-  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json catalog >/dev/null
-  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json plan --save "$tmp/plan.json" >"$tmp/plan-output.json"
+  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/nidoops" --json catalog >/dev/null
+  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/nidoops" --json plan --save "$tmp/plan.json" >"$tmp/plan-output.json"
   python3 - "$tmp/plan.json" "$tmp/plan-output.json" <<'PY'
 import json,sys
 for path in sys.argv[1:]:
     json.load(open(path, encoding="utf-8"))
 PY
-  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/homelab" --json operations list >/dev/null
+  timeout --signal=TERM --kill-after=10s "${TEST_TIMEOUT}s" "${command_prefix[@]}" HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.state" XDG_CACHE_HOME="$tmp/.cache" HOMELAB_CREDENTIALS_FILE="$tmp/credenciales.txt" HOMELAB_ROOT="$ROOT" PYTHONPATH="$ROOT/src" "$ROOT/nidoops" --json operations list >/dev/null
 fi
 
 printf '\nValidación %s: correcta.\n' "$SUITE"

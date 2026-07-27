@@ -11,47 +11,47 @@ homelab
 ### Instalación guiada completa
 
 ```bash
-homelab guided
+nidoops guided
 ```
 
 ### Automatización
 
 ```bash
-homelab --non-interactive --yes plan
-homelab --non-interactive --yes apply
+nidoops --non-interactive --yes plan
+nidoops --non-interactive --yes apply
 ```
 
 Usa `--dry-run` para ver comandos sin aplicarlos, `--json` para un documento procesable y `--json-lines` para eventos independientes.
 
 ## Flujo recomendado
 
-1. `homelab status`
-2. `homelab doctor preflight` - revisión rápida antes de cambiar nada
-3. `homelab ip`
-4. `homelab nas` o seleccionar almacenamiento local
-5. `homelab apps select`
-6. `homelab versions select`
-7. `homelab domains --configure`
-8. `homelab plan --save ~/homelab-plan.json`
-9. `homelab apply --plan ~/homelab-plan.json`
-10. `homelab timers`
-11. `homelab doctor`
+1. `nidoops status`
+2. `nidoops doctor preflight` - revisión rápida antes de cambiar nada
+3. `nidoops ip`
+4. `nidoops nas` o seleccionar almacenamiento local
+5. `nidoops apps select`
+6. `nidoops versions select`
+7. `nidoops domains --configure`
+8. `nidoops plan --save ~/homelab-plan.json`
+9. `nidoops apply --plan ~/homelab-plan.json`
+10. `nidoops timers`
+11. `nidoops doctor`
 
 ## Estado, historial y reanudación
 
 Cada operación se registra en SQLite con PID, arranque del sistema, heartbeat, plan y pasos. Solo se marca como abandonada cuando su proceso ya no está activo; una segunda ejecución no invalida una instalación en curso.
 
 ```bash
-homelab operations list
-homelab operations show OPERATION_ID
-homelab apply --resume OPERATION_ID
+nidoops operations list
+nidoops operations show OPERATION_ID
+nidoops apply --resume OPERATION_ID
 ```
 
 La reanudación omite aplicaciones ya confirmadas y vuelve a comprobar la intención de las pendientes. Si cambió su configuración o el catálogo, exige generar un plan nuevo. Consulta [Planes e historial](OPERATIONS.md) para conocer las restricciones del rollback histórico.
 
 ## Aplicaciones
 
-`apps list` muestra selección, instalación y versión. `apps enable` añade dependencias obligatorias al estado deseado y `apps disable` las deselecciona. Ninguno de los dos comandos arranca o detiene contenedores inmediatamente: revisa `homelab plan` y ejecuta `homelab apply`. Deshabilitar conserva los datos.
+`apps list` muestra selección, instalación y versión. `apps enable` añade dependencias obligatorias al estado deseado y `apps disable` las deselecciona. Ninguno de los dos comandos arranca o detiene contenedores inmediatamente: revisa `nidoops plan` y ejecuta `nidoops apply`. Deshabilitar conserva los datos.
 
 ## Versiones
 
@@ -68,11 +68,11 @@ Las rutas quedan fijadas. La aparición de un NAS no mueve datos automáticament
 ## Backups
 
 ```bash
-homelab backup
-homelab backup immich
+nidoops backup
+nidoops backup immich
 ```
 
-Los backups pueden usar filesystem o Restic. Para crear por primera vez un repositorio Restic ejecuta `homelab backup --init`. Un backup normal nunca inicializa un repositorio. Antes de restaurar, el sistema valida el origen y crea una copia de seguridad del estado actual.
+Los backups pueden usar filesystem o Restic. Para crear por primera vez un repositorio Restic ejecuta `nidoops backup --init`. Un backup normal nunca inicializa un repositorio. Antes de restaurar, el sistema valida el origen y crea una copia de seguridad del estado actual.
 
 ## Dominios
 
@@ -89,11 +89,11 @@ El reconciliador conserva recursos manuales y solo modifica los registrados como
 El perfil base evita privilegios innecesarios. Consulta y modifica excepciones con:
 
 ```bash
-homelab apps features APP
-homelab apps feature APP FEATURE enable|disable
+nidoops apps features APP
+nidoops apps feature APP FEATURE enable|disable
 ```
 
-Actualmente `home-assistant/hardware-access` habilita privilegios y D-Bus, y `pihole/dhcp` añade `NET_ADMIN`. Después hay que ejecutar `homelab plan` y `homelab apply`.
+Actualmente `home-assistant/hardware-access` habilita privilegios y D-Bus, y `pihole/dhcp` añade `NET_ADMIN`. Después hay que ejecutar `nidoops plan` y `nidoops apply`.
 
 ## Tareas automáticas
 
@@ -106,16 +106,16 @@ Valores predeterminados:
 
 ## Configuración avanzada
 
-`homelab config` permite leer, modificar, restaurar, comparar, validar, editar, exportar e importar. Consulta [Configuración](CONFIGURATION.md) para el tipado estricto y el modo `--dry-run`.
+`nidoops config` permite leer, modificar, restaurar, comparar, validar, editar, exportar e importar. Consulta [Configuración](CONFIGURATION.md) para el tipado estricto y el modo `--dry-run`.
 
 ## Incorporar una aplicación desde un Docker Compose
 
 ```bash
-homelab import-compose URL_HTTPS
+nidoops import-compose URL_HTTPS
 ```
 
-HomeLab descarga el archivo con límites, lo lee sin ejecutarlo, muestra bloqueos y avisos, pregunta dónde guardar los datos y prepara un módulo en borrador. No se inicia ningún contenedor durante el estudio. Consulta [Importación asistida](IMPORTACION-ASISTIDA-COMPOSE.md).
+NidoOps descarga el archivo con límites, lo lee sin ejecutarlo, muestra bloqueos y avisos, pregunta dónde guardar los datos y prepara un módulo en borrador. No se inicia ningún contenedor durante el estudio. Consulta [Importación asistida](IMPORTACION-ASISTIDA-COMPOSE.md).
 
 ## TUI opcional
 
-Instala el extra `tui` y ejecuta `homelab tui`. La carcasa actual ofrece navegación y estado general; el controlador reutilizable ya cubre diagnóstico, aplicaciones, planes, operaciones, backups, dominios, runtime y configuración, pero todavía faltan pantallas Textual especializadas para ejecutar visualmente todas esas acciones.
+Instala el extra `tui` y ejecuta `nidoops tui`. La carcasa actual ofrece navegación y estado general; el controlador reutilizable ya cubre diagnóstico, aplicaciones, planes, operaciones, backups, dominios, runtime y configuración, pero todavía faltan pantallas Textual especializadas para ejecutar visualmente todas esas acciones.

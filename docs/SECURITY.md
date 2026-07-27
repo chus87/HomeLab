@@ -41,11 +41,11 @@ Los hooks no heredan el entorno completo del usuario. Reciben únicamente `PATH`
 Las excepciones se gestionan con:
 
 ```bash
-homelab apps features home-assistant
-homelab apps feature home-assistant hardware-access enable
-homelab apps feature pihole dhcp enable
-homelab plan
-homelab apply
+nidoops apps features home-assistant
+nidoops apps feature home-assistant hardware-access enable
+nidoops apps feature pihole dhcp enable
+nidoops plan
+nidoops apply
 ```
 
 Desactivar una función también requiere `plan` y `apply`. El checksum operativo incluye estas funciones, por lo que el plan genera una acción `reconfigure`.

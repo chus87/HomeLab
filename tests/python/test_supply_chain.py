@@ -112,8 +112,8 @@ def test_spdx_sbom_describes_current_release(tmp_path: Path) -> None:
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     spdx = json.loads((output / "SBOM.spdx.json").read_text(encoding="utf-8"))
     assert spdx["spdxVersion"] == "SPDX-2.3"
-    assert spdx["name"] == f"homelab-installer-{version}"
-    assert any(package["name"] == "homelab-installer" for package in spdx["packages"])
+    assert spdx["name"] == f"nidoops-{version}"
+    assert any(package["name"] == "nidoops" for package in spdx["packages"])
     assert any(relation["relationshipType"] == "DEPENDS_ON" for relation in spdx["relationships"])
 
 
@@ -148,7 +148,7 @@ def test_makefile_exposes_supply_chain_targets() -> None:
 def test_provenance_generator_is_deterministic_and_covers_release_artifacts(tmp_path: Path) -> None:
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "homelab-installer-5.0.0.zip").write_bytes(b"zip")
+    (dist / "nidoops-6.0.0.zip").write_bytes(b"zip")
     (dist / "SBOM.cdx.json").write_text("{}\n", encoding="utf-8")
     first = generate_provenance(root=ROOT, dist=dist)
     first_digest = digest(first)
@@ -158,7 +158,7 @@ def test_provenance_generator_is_deterministic_and_covers_release_artifacts(tmp_
     assert data["_type"] == "https://in-toto.io/Statement/v1"
     assert data["predicateType"] == "https://slsa.dev/provenance/v1"
     assert {item["name"] for item in data["subject"]} == {
-        "homelab-installer-5.0.0.zip",
+        "nidoops-6.0.0.zip",
         "SBOM.cdx.json",
     }
     assert data["predicate"]["buildDefinition"]["internalParameters"]["locks"]

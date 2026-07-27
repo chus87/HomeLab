@@ -5,15 +5,15 @@ La configuración sigue el flujo `JSON → migración → validación → modelo
 ## Comandos
 
 ```bash
-homelab config get RUTA
-homelab config set RUTA VALOR [--dry-run]
-homelab config unset RUTA [--dry-run]
-homelab config list
-homelab config diff [FICHERO]
-homelab config validate
-homelab config edit [--dry-run]
-homelab config export [FICHERO]
-homelab config import FICHERO [--dry-run]
+nidoops config get RUTA
+nidoops config set RUTA VALOR [--dry-run]
+nidoops config unset RUTA [--dry-run]
+nidoops config list
+nidoops config diff [FICHERO]
+nidoops config validate
+nidoops config edit [--dry-run]
+nidoops config export [FICHERO]
+nidoops config import FICHERO [--dry-run]
 ```
 
 `set` interpreta el valor según el tipo actual del campo:

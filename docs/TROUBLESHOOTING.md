@@ -3,8 +3,8 @@
 ## Diagnóstico
 
 ```bash
-homelab doctor
-homelab --verbose doctor
+nidoops doctor
+nidoops --verbose doctor
 ```
 
 Código `2` significa avisos sin errores críticos.
@@ -14,9 +14,9 @@ Código `2` significa avisos sin errores críticos.
 Consulta primero la operación:
 
 ```bash
-homelab operations list --command apply
-homelab operations show OPERATION_ID
-homelab apply --resume OPERATION_ID
+nidoops operations list --command apply
+nidoops operations show OPERATION_ID
+nidoops apply --resume OPERATION_ID
 ```
 
 Si la intención cambió, genera un plan nuevo. SQLite conserva el plan, las fases y los enlaces entre el intento original y su reanudación.
@@ -25,7 +25,7 @@ Si la intención cambió, genera un plan nuevo. SQLite conserva el plan, las fas
 
 ```bash
 findmnt
-homelab doctor
+nidoops doctor
 journalctl -u homelab-nas-watch.service
 ```
 
@@ -42,9 +42,9 @@ docker compose logs --tail 200
 ## Runtime
 
 ```bash
-homelab self status
-homelab self verify
-homelab self rollback
+nidoops self status
+nidoops self verify
+nidoops self rollback
 ```
 
 
@@ -55,7 +55,7 @@ Comprueba:
 ```bash
 findmnt -T /RUTA/DEL/NAS
 ls -l /RUTA/DEL/NAS/dockers/.homelab-nas
-homelab doctor
+nidoops doctor
 ```
 
 No crees manualmente la carpeta de backups bajo un punto de montaje ausente. Corrige primero el montaje.
@@ -65,7 +65,7 @@ No crees manualmente la carpeta de backups bajo un punto de montaje ausente. Cor
 Tras revisar la ruta y exportar la contraseña, ejecuta una sola vez:
 
 ```bash
-homelab backup --init
+nidoops backup --init
 ```
 
 Los backups posteriores se ejecutan sin `--init`.

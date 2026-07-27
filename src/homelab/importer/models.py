@@ -6,6 +6,11 @@ from pathlib import Path
 from typing import Literal
 
 from ..types import JsonObject
+from .associated_files import AssociatedFileBundle, AssociatedFileReference
+from .diffing import ImportChange
+from .env_files import EnvironmentBundle
+from .rules import DecisionAction, RiskDecision
+from .typed_compose import ComposeProjectSpec, EnvironmentFileReference
 
 
 class RiskLevel(StrEnum):
@@ -43,6 +48,12 @@ class ImportFinding:
     service: str = ""
     field: str = ""
     requires_confirmation: bool = False
+    allowed_actions: tuple[DecisionAction, ...] = ()
+    recommended_action: DecisionAction | None = None
+    fingerprint: str = ""
+
+    def key(self) -> str:
+        return f"{self.code}:{self.service}:{self.field}"
 
     def to_mapping(self) -> JsonObject:
         return {
@@ -53,6 +64,9 @@ class ImportFinding:
             "service": self.service,
             "field": self.field,
             "requires_confirmation": self.requires_confirmation,
+            "allowed_actions": [item.value for item in self.allowed_actions],
+            "recommended_action": self.recommended_action.value if self.recommended_action else None,
+            "fingerprint": self.fingerprint,
         }
 
 
@@ -146,7 +160,16 @@ class ComposeAnalysis:
     ports: tuple[PortCandidate, ...]
     variables: tuple[ComposeVariable, ...]
     findings: tuple[ImportFinding, ...]
-    compose: JsonObject = field(repr=False)
+    compose: ComposeProjectSpec = field(repr=False)
+    environment_files: tuple[EnvironmentFileReference, ...] = ()
+    associated_files: tuple[AssociatedFileReference, ...] = ()
+
+    def __post_init__(self) -> None:
+        if isinstance(self.compose, dict):
+            raw = dict(self.compose)
+            if not raw.get("services") and self.services:
+                raw["services"] = {item.name: {"image": item.image} for item in self.services}
+            object.__setattr__(self, "compose", ComposeProjectSpec.from_mapping(raw))
 
     @property
     def blockers(self) -> tuple[ImportFinding, ...]:
@@ -165,10 +188,14 @@ class ComposeAnalysis:
             "source": self.source.final_source,
             "source_sha256": self.source.sha256,
             "project_name": self.project_name,
+            "sources": list(self.compose.sources),
+            "profiles": sorted(self.compose.active_profiles),
             "services": [item.to_mapping() for item in self.services],
             "storage": [item.to_mapping() for item in self.storage],
             "ports": [item.to_mapping() for item in self.ports],
             "variables": [item.to_mapping() for item in self.variables],
+            "environment_files": [item.to_mapping() for item in self.environment_files],
+            "associated_files": [item.to_mapping() for item in self.associated_files],
             "findings": [item.to_mapping() for item in self.findings],
             "blockers": len(self.blockers),
         }
@@ -190,6 +217,10 @@ class ImportAnswers:
     accepted_risks: frozenset[str]
     keep_ports: frozenset[str]
     activate: bool
+    risk_decisions: tuple[RiskDecision, ...] = ()
+    environment_root: Path | None = None
+    environment: EnvironmentBundle | None = None
+    associated: AssociatedFileBundle | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,19 +242,48 @@ class ImportRequest:
     activate: bool = False
     allow_http: bool = False
     maximum_bytes: int = 2 * 1024 * 1024
+    overrides: tuple[str, ...] = ()
+    profiles: frozenset[str] = frozenset()
+    files_dir: Path | None = None
+    risk_actions: dict[str, DecisionAction] = field(default_factory=dict)
+    risk_reasons: dict[str, str] = field(default_factory=dict)
+    session_id: str = ""
+    resume: bool = False
+    refresh: bool = False
+    use_cache: bool = True
 
 
 @dataclass(frozen=True, slots=True)
 class ImportResult:
     analysis: ComposeAnalysis
     module_path: Path | None
-    status: Literal["analysed", "generated"]
+    status: Literal["analysed", "generated", "waiting_for_files", "waiting_for_decisions"]
     report_path: Path | None
+    session_id: str = ""
+    state: str = ""
 
     def to_mapping(self) -> JsonObject:
         return {
             "status": self.status,
             "module_path": str(self.module_path) if self.module_path else None,
             "report_path": str(self.report_path) if self.report_path else None,
+            "session_id": self.session_id,
+            "state": self.state,
+            "analysis": self.analysis.to_mapping(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class RefreshComposeResult:
+    analysis: ComposeAnalysis
+    changes: tuple[ImportChange, ...]
+    draft_path: Path | None
+    session_id: str
+
+    def to_mapping(self) -> JsonObject:
+        return {
+            "session_id": self.session_id,
+            "draft_path": str(self.draft_path) if self.draft_path else None,
+            "changes": [item.to_mapping() for item in self.changes],
             "analysis": self.analysis.to_mapping(),
         }

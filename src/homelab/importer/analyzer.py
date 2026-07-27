@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import PurePosixPath
 from typing import cast
 
 from ..errors import ValidationError
-from ..types import JsonObject
+from ..types import JsonObject, JsonValue
+from .associated_files import AssociatedFileKind, AssociatedFileReference
 from .models import (
     ComposeAnalysis,
     ComposeVariable,
@@ -18,6 +21,8 @@ from .models import (
     StorageCandidate,
     StoragePreference,
 )
+from .rules import DecisionAction, RuleEngine, default_rule_engine
+from .typed_compose import ComposeProjectSpec, EnvironmentFileReference, EnvironmentFileScope
 
 _VAR_RE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?:(:?[-?+])(.*?))?\}")
 _SECRET_RE = re.compile(r"(?:PASSWORD|PASSWD|TOKEN|SECRET|API_KEY|PRIVATE_KEY|ENCRYPTION_KEY)$")
@@ -31,20 +36,6 @@ _CONFIG_WORDS = ("config", "settings")
 _LOG_WORDS = ("log", "logs")
 _COMMON_WEB_PORTS = {80, 443, 3000, 5000, 8000, 8080, 8090, 8096, 8123, 2283}
 
-_BLOCKED_SERVICE_FIELDS: dict[str, tuple[str, str]] = {
-    "secrets": ("SERVICE_SECRETS", "referencia secretos externos"),
-    "configs": ("SERVICE_CONFIGS", "referencia configuraciones externas"),
-    "volumes_from": ("VOLUMES_FROM", "hereda todos los montajes de otro contenedor"),
-    "external_links": ("EXTERNAL_LINKS", "se conecta a contenedores externos al proyecto"),
-    "provider": ("EXTERNAL_PROVIDER", "delega su ejecución en un proveedor externo"),
-    "develop": ("DEVELOP_WATCH", "puede sincronizar archivos del equipo durante el desarrollo"),
-    "credential_spec": ("CREDENTIAL_SPEC", "solicita credenciales específicas del host"),
-    "cgroup_parent": ("CGROUP_PARENT", "modifica su ubicación dentro de los grupos de control del host"),
-    "isolation": ("CUSTOM_ISOLATION", "solicita un modo de aislamiento específico de la plataforma"),
-    "runtime": ("CUSTOM_RUNTIME", "solicita un runtime de contenedores distinto del predeterminado"),
-    "device_cgroup_rules": ("DEVICE_CGROUP_RULES", "modifica las reglas de acceso a dispositivos"),
-    "gpus": ("GPU_ACCESS", "solicita acceso directo a GPU"),
-}
 _CONFIRM_SERVICE_FIELDS: dict[str, tuple[str, str]] = {
     "sysctls": ("CUSTOM_SYSCTLS", "ajusta parámetros del kernel dentro del contenedor"),
     "group_add": ("ADDITIONAL_GROUPS", "añade grupos suplementarios que pueden afectar a permisos sobre el host"),
@@ -56,6 +47,7 @@ _CONFIRM_SERVICE_FIELDS: dict[str, tuple[str, str]] = {
 _STRIPPED_SERVICE_FIELDS: dict[str, tuple[str, str]] = {
     "labels": ("SERVICE_LABELS", "declara etiquetas que podrían activar integraciones externas"),
     "links": ("LEGACY_LINKS", "utiliza enlaces heredados entre contenedores"),
+    "label_file": ("LABEL_FILE", "carga etiquetas desde un archivo externo"),
 }
 
 
@@ -86,6 +78,8 @@ def _role(service_name: str, image: str) -> str:
         return "cache"
     if any(word in value for word in ("worker", "celery", "sidekiq", "queue")):
         return "worker"
+    if any(word in value for word in ("migrate", "migration", "init", "setup")):
+        return "task"
     return "application"
 
 
@@ -100,8 +94,8 @@ def _parse_port(value: object, service: str) -> PortCandidate:
         parts = raw.rsplit(":", 2)
         try:
             if len(parts) == 1:
-                return PortCandidate(service, int(parts[0]), None, cast(str, protocol))
-            return PortCandidate(service, int(parts[-1]), int(parts[-2]), cast(str, protocol))
+                return PortCandidate(service, int(parts[0]), None, "tcp" if protocol == "tcp" else "udp")
+            return PortCandidate(service, int(parts[-1]), int(parts[-2]), "tcp" if protocol == "tcp" else "udp")
         except ValueError as exc:
             raise ValidationError(f"{service}: puerto no válido: {value}") from exc
     item = _mapping(value, label=f"{service}.ports")
@@ -112,7 +106,7 @@ def _parse_port(value: object, service: str) -> PortCandidate:
         raise ValidationError(f"{service}: puerto largo no válido")
     if published is not None and (not isinstance(published, int) or isinstance(published, bool)):
         raise ValidationError(f"{service}: puerto publicado no válido")
-    return PortCandidate(service, target, published, cast(str, protocol))
+    return PortCandidate(service, target, published, "tcp" if protocol == "tcp" else "udp")
 
 
 def _mount_parts(value: object, service: str) -> tuple[str, str, str, bool]:
@@ -122,7 +116,7 @@ def _mount_parts(value: object, service: str) -> tuple[str, str, str, bool]:
             return "volume", "", parts[0], False
         source, target = parts[0], parts[1]
         options = parts[2].split(",") if len(parts) > 2 else []
-        kind = "bind" if source.startswith(('.', '/')) or "${" in source else "volume"
+        kind = "bind" if source.startswith((".", "/")) or "${" in source else "volume"
         return kind, source, target, "ro" in options
     item = _mapping(value, label=f"{service}.volumes")
     kind = str(item.get("type", "volume"))
@@ -151,9 +145,7 @@ def _storage_class(role: str, target: str, source: str) -> tuple[str, StoragePre
 def _suggest_variable(name: str, project_name: str) -> str:
     if name == "TZ":
         return "Europe/Madrid"
-    if name.endswith(("_USER", "_USERNAME")):
-        return project_name.replace("-", "_")
-    if name.endswith(("_DB", "_DATABASE", "_DB_NAME", "_DATABASE_NAME")):
+    if name.endswith(("_USER", "_USERNAME", "_DB", "_DATABASE", "_DB_NAME", "_DATABASE_NAME")):
         return project_name.replace("-", "_")
     return ""
 
@@ -165,7 +157,6 @@ def _variables(content: str, project_name: str) -> tuple[ComposeVariable, ...]:
         operator = operator or ""
         default = value if operator in {":-", "-"} else ""
         required = operator in {":?", "?"} or not operator
-        current = result.get(name)
         candidate = ComposeVariable(
             name=name,
             default=default,
@@ -173,200 +164,168 @@ def _variables(content: str, project_name: str) -> tuple[ComposeVariable, ...]:
             secret=bool(_SECRET_RE.search(name)),
             suggested=_suggest_variable(name, project_name),
         )
+        current = result.get(name)
         if current is None or (candidate.required and not current.required):
             result[name] = candidate
     return tuple(result[name] for name in sorted(result))
 
 
 def _blocked_host_source(source: str) -> bool:
-    if source == "/var/run/docker.sock" or source == "/run/docker.sock":
+    if source in {"/var/run/docker.sock", "/run/docker.sock"}:
         return True
     if not source.startswith("/"):
         return False
     return any(source == root or source.startswith(root + "/") for root in _BLOCKED_HOST_PATHS)
 
 
+def _decision_finding(
+    code: str,
+    title: str,
+    explanation: str,
+    *,
+    service: str = "",
+    field: str = "",
+    actions: tuple[DecisionAction, ...],
+    recommended: DecisionAction,
+    fingerprint: str = "",
+    value: JsonValue = None,
+) -> ImportFinding:
+    if not fingerprint:
+        encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        fingerprint = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    return ImportFinding(
+        code=code,
+        level=RiskLevel.WARNING,
+        title=title,
+        explanation=explanation,
+        service=service,
+        field=field,
+        requires_confirmation=True,
+        allowed_actions=actions,
+        recommended_action=recommended,
+        fingerprint=fingerprint,
+    )
+
 
 def _top_level_findings(compose: JsonObject) -> list[ImportFinding]:
     findings: list[ImportFinding] = []
-    for field in ("include", "extends"):
+    file_actions = (DecisionAction.PROVIDE_FILES, DecisionAction.REMOVE, DecisionAction.MANUAL, DecisionAction.CANCEL)
+    for field in ("include", "extends", "secrets", "configs"):
         if field in compose:
-            findings.append(ImportFinding(
-                f"UNSUPPORTED_{field.upper()}", RiskLevel.BLOCKER,
+            findings.append(_decision_finding(
+                f"EXTERNAL_{field.upper()}",
                 f"El Compose utiliza {field}",
-                "Ese mecanismo puede leer otros archivos que no forman parte de la descarga revisada.",
+                "Necesito revisar también los archivos asociados antes de continuar.",
                 field=field,
+                actions=file_actions,
+                recommended=DecisionAction.PROVIDE_FILES,
+                value=compose[field],
             ))
-    for field in ("secrets", "configs"):
-        if field in compose:
-            findings.append(ImportFinding(
-                f"EXTERNAL_{field.upper()}", RiskLevel.BLOCKER,
-                f"El Compose declara {field}",
-                "Los archivos o valores asociados deben estudiarse por separado antes de importar la aplicación.",
-                field=field,
-            ))
+    return findings
+
+
+def _engine_findings(service_name: str, service: dict[str, object], engine: RuleEngine) -> list[ImportFinding]:
+    json_values = cast(dict[str, JsonValue], service)
+    findings: list[ImportFinding] = []
+    for result in engine.evaluate(service_name, json_values):
+        findings.append(ImportFinding(
+            code=result.code,
+            level=RiskLevel.BLOCKER if result.fatal else RiskLevel.WARNING,
+            title=f"{service_name}: {result.title}",
+            explanation=result.explanation,
+            service=service_name,
+            field=result.context.field,
+            requires_confirmation=not result.fatal,
+            allowed_actions=result.actions,
+            recommended_action=result.recommended,
+            fingerprint=result.context.fingerprint,
+        ))
     return findings
 
 
 def _service_option_findings(service_name: str, service: dict[str, object], image: str) -> list[ImportFinding]:
     findings: list[ImportFinding] = []
-    if not image:
+    if not image and "build" not in service:
         findings.append(ImportFinding(
-            "SERVICE_WITHOUT_IMAGE", RiskLevel.BLOCKER,
-            f"{service_name} no utiliza una imagen publicada",
-            "Las construcciones locales no se ejecutan automáticamente porque pueden incluir código no revisado.",
+            "SERVICE_WITHOUT_IMAGE",
+            RiskLevel.BLOCKER,
+            f"{service_name} no indica imagen ni construcción",
+            "No se puede saber qué contenedor debe iniciarse.",
             service=service_name,
             field="image",
         ))
-    if "build" in service:
-        findings.append(ImportFinding(
-            "BUILD_CONTEXT", RiskLevel.BLOCKER,
-            f"{service_name} necesita construir una imagen",
-            "El contexto de construcción y su Dockerfile deben revisarse manualmente.",
-            service=service_name,
-            field="build",
-        ))
-    for field in ("env_file", "label_file"):
-        if field in service:
-            findings.append(ImportFinding(
-                f"EXTERNAL_{field.upper()}", RiskLevel.BLOCKER,
-                f"{service_name} referencia {field}",
-                "El archivo referenciado no está incluido de forma verificable en el Compose descargado.",
-                service=service_name,
-                field=field,
-            ))
-    for field, (code, description) in _BLOCKED_SERVICE_FIELDS.items():
-        if service.get(field) not in (None, False, "", [], {}):
-            findings.append(ImportFinding(
-                code, RiskLevel.BLOCKER,
-                f"{service_name} {description}",
-                "HomeLab no conserva automáticamente esta opción porque amplía el acceso al host o depende de recursos no revisados.",
-                service=service_name,
-                field=field,
-            ))
-    if bool(service.get("use_api_socket", False)):
-        findings.append(ImportFinding(
-            "ENGINE_API_ACCESS", RiskLevel.BLOCKER,
-            f"{service_name} solicita acceso a la API del motor de contenedores",
-            "Ese acceso permite administrar imágenes y contenedores y debe estudiarse manualmente.",
-            service=service_name,
-            field="use_api_socket",
-        ))
-    if bool(service.get("oom_kill_disable", False)):
-        findings.append(ImportFinding(
-            "OOM_KILL_DISABLED", RiskLevel.BLOCKER,
-            f"{service_name} impide que el sistema lo detenga por falta de memoria",
-            "Esta opción puede comprometer la estabilidad del servidor y no se importa automáticamente.",
-            service=service_name,
-            field="oom_kill_disable",
-        ))
-    for field in ("network_mode", "pid", "ipc", "userns_mode", "uts", "cgroup"):
-        if service.get(field) not in (None, False, ""):
-            findings.append(ImportFinding(
-                f"UNSAFE_{field.upper()}", RiskLevel.BLOCKER,
-                f"{service_name} personaliza el espacio aislado {field}",
-                "HomeLab crea redes y espacios aislados propios; esta excepción necesita un estudio manual específico.",
-                service=service_name,
-                field=field,
-            ))
     return findings
 
 
 def _service_policy_findings(service_name: str, service: dict[str, object]) -> list[ImportFinding]:
     findings: list[ImportFinding] = []
+    preserve_remove = (DecisionAction.PRESERVE, DecisionAction.REMOVE, DecisionAction.CANCEL)
     for field, (code, description) in _CONFIRM_SERVICE_FIELDS.items():
         if service.get(field) not in (None, False, "", [], {}):
-            findings.append(ImportFinding(
-                code, RiskLevel.WARNING,
+            findings.append(_decision_finding(
+                code,
                 f"{service_name} {description}",
-                "Se conservará únicamente después de una confirmación explícita.",
+                "Puedes conservarlo, eliminarlo o cancelar la importación.",
                 service=service_name,
                 field=field,
-                requires_confirmation=True,
+                actions=preserve_remove,
+                recommended=DecisionAction.REMOVE,
+                value=cast(JsonValue, service.get(field)),
             ))
     for field, (code, description) in _STRIPPED_SERVICE_FIELDS.items():
         if service.get(field) not in (None, False, "", [], {}):
-            findings.append(ImportFinding(
-                code, RiskLevel.INFO,
+            findings.append(_decision_finding(
+                code,
                 f"{service_name} {description}",
-                "Se retirará del módulo generado para evitar comportamientos implícitos o dependencias externas.",
+                "Puedes conservarlo si es necesario para la aplicación.",
                 service=service_name,
                 field=field,
+                actions=preserve_remove,
+                recommended=DecisionAction.REMOVE,
+                value=cast(JsonValue, service.get(field)),
             ))
     return findings
 
 
 def _service_security_findings(service_name: str, service: dict[str, object], image: str) -> list[ImportFinding]:
     findings: list[ImportFinding] = []
-    if bool(service.get("privileged", False)):
-        findings.append(ImportFinding(
-            "PRIVILEGED_CONTAINER", RiskLevel.BLOCKER,
-            f"{service_name} solicita modo privilegiado",
-            "Un contenedor privilegiado puede afectar directamente al servidor.",
-            service=service_name,
-            field="privileged",
-        ))
-    if service.get("devices"):
-        findings.append(ImportFinding(
-            "DEVICE_ACCESS", RiskLevel.BLOCKER,
-            f"{service_name} solicita dispositivos del servidor",
-            "Los dispositivos deben estudiarse y autorizarse de forma individual.",
-            service=service_name,
-            field="devices",
-        ))
-    capabilities = tuple(
-        str(item).upper()
-        for item in _sequence(service.get("cap_add"), label=f"{service_name}.cap_add")
-    )
+    capabilities = tuple(str(item).upper() for item in _sequence(service.get("cap_add"), label=f"{service_name}.cap_add"))
     if capabilities:
-        findings.append(ImportFinding(
-            "ADDED_CAPABILITIES", RiskLevel.WARNING,
+        findings.append(_decision_finding(
+            "ADDED_CAPABILITIES",
             f"{service_name} solicita capacidades adicionales",
-            "Se conservarán únicamente después de una confirmación explícita: " + ", ".join(capabilities),
+            "Capacidades solicitadas: " + ", ".join(capabilities),
             service=service_name,
             field="cap_add",
-            requires_confirmation=True,
+            actions=(DecisionAction.PRESERVE, DecisionAction.REMOVE, DecisionAction.CANCEL),
+            recommended=DecisionAction.REMOVE,
+            value=list(capabilities),
         ))
-    security_options = tuple(
-        str(item)
-        for item in _sequence(service.get("security_opt"), label=f"{service_name}.security_opt")
-    )
-    if any("unconfined" in item.lower() for item in security_options):
-        findings.append(ImportFinding(
-            "UNCONFINED_SECURITY", RiskLevel.BLOCKER,
-            f"{service_name} desactiva un perfil de seguridad",
-            "Los perfiles sin confinamiento no se importan automáticamente.",
-            service=service_name,
-            field="security_opt",
-        ))
-    custom_security = tuple(
-        item for item in security_options
-        if not item.lower().startswith("no-new-privileges") and "unconfined" not in item.lower()
-    )
-    if custom_security:
-        findings.append(ImportFinding(
-            "CUSTOM_SECURITY_OPTIONS", RiskLevel.WARNING,
+    security_options = tuple(str(item) for item in _sequence(service.get("security_opt"), label=f"{service_name}.security_opt"))
+    if security_options:
+        findings.append(_decision_finding(
+            "CUSTOM_SECURITY_OPTIONS",
             f"{service_name} personaliza sus perfiles de seguridad",
-            "Se conservarán únicamente después de una confirmación explícita: " + ", ".join(custom_security),
+            "Opciones solicitadas: " + ", ".join(security_options),
             service=service_name,
             field="security_opt",
-            requires_confirmation=True,
+            actions=(DecisionAction.PRESERVE, DecisionAction.REMOVE, DecisionAction.CANCEL),
+            recommended=DecisionAction.REMOVE,
+            value=list(security_options),
         ))
     if image and "@sha256:" not in image:
         findings.append(ImportFinding(
-            "IMAGE_WITHOUT_DIGEST", RiskLevel.INFO,
+            "IMAGE_WITHOUT_DIGEST",
+            RiskLevel.INFO,
             f"{service_name} fija una etiqueta, pero no un digest inmutable",
-            "HomeLab conservará una versión concreta y su flujo normal podrá bloquear la imagen; revisa siempre el editor y la etiqueta.",
+            "NidoOps conservará una versión concreta y podrá bloquearla después por digest.",
             service=service_name,
             field="image",
         ))
     return findings
 
 
-def _service_ports(
-    service_name: str,
-    service: dict[str, object],
-) -> tuple[list[PortCandidate], list[ImportFinding]]:
+def _service_ports(service_name: str, service: dict[str, object]) -> tuple[list[PortCandidate], list[ImportFinding]]:
     ports: list[PortCandidate] = []
     findings: list[ImportFinding] = []
     for raw_port in _sequence(service.get("ports"), label=f"{service_name}.ports"):
@@ -376,8 +335,7 @@ def _service_ports(
             "PUBLISHED_PORT", RiskLevel.INFO,
             f"{service_name} publica el puerto {port.container_port}/{port.protocol}",
             "Se quitará la publicación directa salvo que la conserves expresamente.",
-            service=service_name,
-            field="ports",
+            service=service_name, field="ports",
         ))
     known = {item.key() for item in ports}
     for raw_port in _sequence(service.get("expose"), label=f"{service_name}.expose"):
@@ -410,35 +368,42 @@ def _service_storage(
     findings: list[ImportFinding] = []
     for raw_mount in _sequence(service.get("volumes"), label=f"{service_name}.volumes"):
         kind, mount_source, target, read_only = _mount_parts(raw_mount, service_name)
-        if kind not in {"bind", "volume", "tmpfs"}:
-            findings.append(ImportFinding(
-                "UNSUPPORTED_MOUNT", RiskLevel.BLOCKER,
-                f"{service_name} utiliza un montaje {kind}",
-                "Solo se transforman montajes bind, volúmenes y tmpfs.",
-                service=service_name,
-                field="volumes",
-            ))
-            continue
         if kind == "tmpfs" or (mount_source in _SAFE_HOST_BINDS and read_only):
             continue
-        if "docker.sock" in mount_source or _blocked_host_source(mount_source):
-            findings.append(ImportFinding(
-                "UNSAFE_HOST_MOUNT", RiskLevel.BLOCKER,
-                f"{service_name} monta una ruta sensible del servidor",
-                f"La ruta {mount_source or target} no puede incorporarse automáticamente.",
-                service=service_name,
-                field="volumes",
+        if kind not in {"bind", "volume"}:
+            findings.append(_decision_finding(
+                "UNSUPPORTED_MOUNT",
+                f"{service_name} utiliza un montaje {kind}",
+                "NidoOps no conoce todavía una transformación automática para este tipo de montaje.",
+                service=service_name, field="volumes",
+                actions=(DecisionAction.PRESERVE, DecisionAction.REMOVE, DecisionAction.MANUAL, DecisionAction.CANCEL),
+                recommended=DecisionAction.MANUAL,
+                value=cast(JsonValue, raw_mount),
             ))
             continue
-        if mount_source.startswith("/"):
-            findings.append(ImportFinding(
-                "ABSOLUTE_HOST_MOUNT", RiskLevel.BLOCKER,
-                f"{service_name} depende de una ruta absoluta",
-                f"La ruta {mount_source} debe estudiarse antes de moverla a una ubicación gestionada.",
-                service=service_name,
-                field="volumes",
+        if "docker.sock" in mount_source:
+            findings.append(_decision_finding(
+                "DOCKER_SOCKET_ACCESS",
+                f"{service_name} solicita acceso al socket de Docker",
+                "Este acceso permite controlar otros contenedores y equivale a un permiso muy elevado.",
+                service=service_name, field="volumes",
+                actions=(DecisionAction.PRESERVE, DecisionAction.REMOVE, DecisionAction.MANUAL, DecisionAction.CANCEL),
+                recommended=DecisionAction.REMOVE,
+                value=mount_source,
             ))
             continue
+        sensitive = _blocked_host_source(mount_source)
+        absolute = mount_source.startswith("/")
+        if sensitive or absolute:
+            findings.append(_decision_finding(
+                "UNSAFE_HOST_MOUNT" if sensitive else "ABSOLUTE_HOST_MOUNT",
+                f"{service_name} utiliza una ruta del servidor",
+                f"Ruta solicitada: {mount_source}. Puedes moverla a una ruta gestionada o conservarla bajo tu responsabilidad.",
+                service=service_name, field="volumes",
+                actions=(DecisionAction.REMAP, DecisionAction.PRESERVE, DecisionAction.REMOVE, DecisionAction.CANCEL),
+                recommended=DecisionAction.REMAP,
+                value=mount_source,
+            ))
         resource_class, recommended, network_allowed = _storage_class(role, target, mount_source)
         resource_id = _next_resource_id(target, service_name, resource_ids)
         env_name = f"{project_name.replace('-', '_').upper()}_{resource_id.replace('-', '_').upper()}_LOCATION"
@@ -457,9 +422,8 @@ def _service_storage(
             findings.append(ImportFinding(
                 "NAMED_VOLUME", RiskLevel.INFO,
                 f"{service_name} utiliza un volumen de Docker",
-                "Se transformará en una carpeta visible y gestionada por HomeLab.",
-                service=service_name,
-                field="volumes",
+                "Se transformará en una carpeta visible y gestionada por NidoOps.",
+                service=service_name, field="volumes",
             ))
     return storage, findings
 
@@ -473,28 +437,63 @@ def _service_metadata_findings(service_name: str, service: dict[str, object]) ->
                 findings.append(ImportFinding(
                     "LITERAL_SECRET", RiskLevel.WARNING,
                     f"{service_name} contiene un secreto escrito directamente",
-                    f"El valor de {key} se sustituirá por un secreto generado y no se copiará al módulo.",
-                    service=service_name,
-                    field=f"environment.{key}",
+                    f"El valor de {key} se sustituirá por una referencia y no se copiará al módulo.",
+                    service=service_name, field=f"environment.{key}",
                 ))
     if "container_name" in service:
         findings.append(ImportFinding(
             "CONTAINER_NAME", RiskLevel.INFO,
             f"{service_name} fija el nombre del contenedor",
             "Se eliminará para evitar conflictos entre instalaciones.",
-            service=service_name,
-            field="container_name",
+            service=service_name, field="container_name",
         ))
     if not service.get("healthcheck"):
         findings.append(ImportFinding(
             "NO_HEALTHCHECK", RiskLevel.WARNING,
             f"{service_name} no declara healthcheck",
-            "HomeLab comprobará que el contenedor esté en ejecución, pero no podrá validar completamente el servicio.",
-            service=service_name,
-            field="healthcheck",
+            "NidoOps comprobará que el contenedor esté en ejecución, pero no podrá validar completamente el servicio.",
+            service=service_name, field="healthcheck",
         ))
     return findings
 
+
+
+def _associated_files(project: ComposeProjectSpec) -> tuple[AssociatedFileReference, ...]:
+    raw = project.to_mapping()
+    result: list[AssociatedFileReference] = []
+    include = raw.get("include")
+    include_values = [include] if isinstance(include, str) else include if isinstance(include, list) else []
+    for value in include_values:
+        if isinstance(value, str):
+            result.append(AssociatedFileReference(value, AssociatedFileKind.INCLUDE))
+        elif isinstance(value, dict) and isinstance(value.get("path"), str):
+            result.append(AssociatedFileReference(str(value["path"]), AssociatedFileKind.INCLUDE))
+    for field, kind in (("configs", AssociatedFileKind.CONFIG), ("secrets", AssociatedFileKind.SECRET)):
+        definitions = raw.get(field)
+        if isinstance(definitions, dict):
+            for definition in definitions.values():
+                if isinstance(definition, dict) and isinstance(definition.get("file"), str):
+                    result.append(AssociatedFileReference(str(definition["file"]), kind))
+    for service in project.services:
+        build = service.raw.get("build")
+        if isinstance(build, str):
+            result.append(AssociatedFileReference(build, AssociatedFileKind.BUILD, service.name))
+        elif isinstance(build, dict):
+            context = build.get("context", ".")
+            if isinstance(context, str):
+                result.append(AssociatedFileReference(context, AssociatedFileKind.BUILD, service.name))
+        label_file = service.raw.get("label_file")
+        values = [label_file] if isinstance(label_file, str) else label_file if isinstance(label_file, list) else []
+        for value in values:
+            if isinstance(value, str):
+                result.append(AssociatedFileReference(value, AssociatedFileKind.LABEL, service.name))
+        extends = service.raw.get("extends")
+        if isinstance(extends, dict) and isinstance(extends.get("file"), str):
+            result.append(AssociatedFileReference(str(extends["file"]), AssociatedFileKind.INCLUDE, service.name))
+    deduplicated: dict[tuple[str, AssociatedFileKind, str], AssociatedFileReference] = {}
+    for item in result:
+        deduplicated[(item.path, item.kind, item.service)] = item
+    return tuple(deduplicated.values())
 
 def _deduplicate_ports(ports: list[PortCandidate]) -> tuple[PortCandidate, ...]:
     seen: dict[str, PortCandidate] = {}
@@ -504,38 +503,36 @@ def _deduplicate_ports(ports: list[PortCandidate]) -> tuple[PortCandidate, ...]:
 
 
 class ComposeAnalyzer:
-    def analyze(self, source: SourceDocument, compose: JsonObject) -> ComposeAnalysis:
-        project_name = _slug(str(compose.get("name", "")), "imported-app")
-        findings = _top_level_findings(compose)
-        raw_services = _mapping(compose.get("services"), label="services")
+    def __init__(self, rule_engine: RuleEngine | None = None) -> None:
+        self.rule_engine = rule_engine or default_rule_engine()
+
+    def analyze(self, source: SourceDocument, compose: JsonObject | ComposeProjectSpec) -> ComposeAnalysis:
+        project = compose if isinstance(compose, ComposeProjectSpec) else ComposeProjectSpec.from_mapping(compose)
+        raw_compose = project.to_mapping()
+        project_name = _slug(project.name, "imported-app")
+        findings = _top_level_findings(raw_compose)
         services: list[ServiceSummary] = []
         ports: list[PortCandidate] = []
         storage: list[StorageCandidate] = []
         resource_ids: set[str] = set()
 
-        for service_name, raw_service in raw_services.items():
-            service = _mapping(raw_service, label=f"services.{service_name}")
-            image = str(service.get("image", ""))
+        for service_spec in project.services:
+            service_name = service_spec.name
+            service = _mapping(service_spec.raw, label=f"services.{service_name}")
+            image = service_spec.image
             role = _role(service_name, image)
             findings.extend(_service_option_findings(service_name, service, image))
+            findings.extend(_engine_findings(service_name, service, self.rule_engine))
             findings.extend(_service_policy_findings(service_name, service))
             findings.extend(_service_security_findings(service_name, service, image))
             service_ports, port_findings = _service_ports(service_name, service)
-            service_storage, storage_findings = _service_storage(
-                project_name, service_name, service, role, resource_ids,
-            )
+            service_storage, storage_findings = _service_storage(project_name, service_name, service, role, resource_ids)
             ports.extend(service_ports)
             storage.extend(service_storage)
             findings.extend(port_findings)
             findings.extend(storage_findings)
             findings.extend(_service_metadata_findings(service_name, service))
-            services.append(ServiceSummary(
-                name=service_name,
-                image=image,
-                role=role,
-                ports=tuple(service_ports),
-                has_healthcheck=bool(service.get("healthcheck")),
-            ))
+            services.append(ServiceSummary(service_name, image, role, tuple(service_ports), bool(service.get("healthcheck"))))
 
         ordered_ports = _deduplicate_ports(ports)
         if not any(port.container_port in _COMMON_WEB_PORTS and port.protocol == "tcp" for port in ordered_ports):
@@ -544,13 +541,22 @@ class ComposeAnalyzer:
                 "No se ha identificado un puerto web evidente",
                 "Podrás indicar manualmente el servicio y el puerto, o dejar la aplicación sin publicar.",
             ))
+        variables = _variables(source.content.decode("utf-8"), project_name)
+        environment_files = project.environment_files
+        if variables and not any(item.scope is EnvironmentFileScope.PROJECT for item in environment_files):
+            environment_files = (
+                EnvironmentFileReference(".env", EnvironmentFileScope.PROJECT, required=False),
+                *environment_files,
+            )
         return ComposeAnalysis(
             source=source,
             project_name=project_name,
             services=tuple(services),
             storage=tuple(storage),
             ports=ordered_ports,
-            variables=_variables(source.content.decode("utf-8"), project_name),
+            variables=variables,
             findings=tuple(findings),
-            compose=compose,
+            compose=project,
+            environment_files=environment_files,
+            associated_files=_associated_files(project),
         )

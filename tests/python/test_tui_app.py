@@ -117,7 +117,7 @@ def test_tui_shell_runs_with_textual_adapter(monkeypatch) -> None:
     runtime = SimpleNamespace(application=SimpleNamespace(status=StatusUseCase()))
     assert run_tui(runtime) == 0
     instance = FakeApp.last_instance
-    assert instance.title == "HomeLab"
+    assert instance.title == "NidoOps"
     assert "Aplicaciones instaladas: 2" in instance.summary.value
 
 

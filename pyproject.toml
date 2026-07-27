@@ -3,9 +3,9 @@ requires = ["setuptools>=75", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "homelab-installer"
-version = "5.0.0"
-description = "Instalador modular y transaccional para servicios domésticos con Docker Compose"
+name = "nidoops"
+version = "6.0.0"
+description = "Orquestador doméstico guiado, seguro y extensible para Docker Compose"
 requires-python = ">=3.11"
 dependencies = [
   "httpx==0.28.1",
@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
+nidoops = "homelab.cli:main"
 homelab-python = "homelab.cli:main"
 
 [project.optional-dependencies]

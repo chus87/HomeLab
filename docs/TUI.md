@@ -5,11 +5,11 @@ La interfaz avanzada es opcional y reutiliza `HomelabApplication`, sus casos de 
 ## Instalación y ejecución
 
 ```bash
-python -m pip install 'homelab-installer[tui]'
-homelab tui
+python -m pip install 'nidoops[tui]'
+nidoops tui
 ```
 
-Sin el extra, el resto del proyecto continúa funcionando y `homelab tui` devuelve un error `MISSING_DEPENDENCY` con el comando de instalación recomendado.
+Sin el extra, el resto del proyecto continúa funcionando y `nidoops tui` devuelve un error `MISSING_DEPENDENCY` con el comando de instalación recomendado.
 
 ## Estructura
 

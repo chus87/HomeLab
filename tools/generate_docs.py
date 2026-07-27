@@ -42,7 +42,7 @@ def render_catalog(
     output = [
         "# Catálogo de aplicaciones",
         "",
-        "> Documento generado automáticamente con `homelab docs`. No lo edites a mano.",
+        "> Documento generado automáticamente con `nidoops docs`. No lo edites a mano.",
         "",
         "| Aplicación | Categoría | Recomendada | Proxy | Red host | Backup | NAS preferido |",
         "|---|---|---:|---|---|---|---|",
