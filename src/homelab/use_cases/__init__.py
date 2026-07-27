@@ -5,6 +5,7 @@ from .configuration import ConfigurationUseCase, NetworkDetection, parse_network
 from .configuration_session import ConfigurationChangeResult, ConfigurationSessionUseCase
 from .doctor import DoctorRequest, DoctorResult, DoctorUseCase
 from .domains import DomainsResult, DomainsUseCase
+from .import_compose import ImportComposeUseCase
 from .lifecycle import BackupResult, LifecycleUseCase, StartResult
 from .operations import OperationsRequest, OperationsResult, OperationsUseCase
 from .plan import PlanRequest, PlanResult, PlanUseCase, load_saved_plan
@@ -29,6 +30,7 @@ __all__ = [
     "DoctorUseCase",
     "DomainsResult",
     "DomainsUseCase",
+    "ImportComposeUseCase",
     "LifecycleUseCase",
     "NetworkDetection",
     "OperationStatus",
@@ -47,3 +49,4 @@ __all__ = [
     "load_saved_plan",
     "parse_network",
 ]
+

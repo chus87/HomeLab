@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from tools.generate_provenance import generate_provenance
 from tools.supply_chain import docker_components, load_all_locks, parse_lock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -142,3 +143,22 @@ def test_makefile_exposes_supply_chain_targets() -> None:
     for target in ("verify-locks:", "sbom:", "supply-chain:"):
         assert target in makefile
     assert "tools/verify_supply_chain.py" in makefile
+
+
+def test_provenance_generator_is_deterministic_and_covers_release_artifacts(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "homelab-installer-5.0.0.zip").write_bytes(b"zip")
+    (dist / "SBOM.cdx.json").write_text("{}\n", encoding="utf-8")
+    first = generate_provenance(root=ROOT, dist=dist)
+    first_digest = digest(first)
+    second = generate_provenance(root=ROOT, dist=dist)
+    assert digest(second) == first_digest
+    data = json.loads(second.read_text(encoding="utf-8"))
+    assert data["_type"] == "https://in-toto.io/Statement/v1"
+    assert data["predicateType"] == "https://slsa.dev/provenance/v1"
+    assert {item["name"] for item in data["subject"]} == {
+        "homelab-installer-5.0.0.zip",
+        "SBOM.cdx.json",
+    }
+    assert data["predicate"]["buildDefinition"]["internalParameters"]["locks"]

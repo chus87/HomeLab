@@ -93,7 +93,7 @@ homelab --json status
 
 ### `homelab doctor`
 
-Diagnóstico detallado con causas y recomendaciones
+Revisa el sistema con detalle y explica cómo resolver cada problema
 
 - Uso: `homelab doctor [{preflight,full}]`.
 - `mode`: Sin descripción adicional; valores: `preflight`, `full`; predeterminado: `full`.
@@ -112,7 +112,7 @@ homelab doctor full
 
 ### `homelab plan`
 
-Calcula el plan de cambios sin aplicarlo
+Te enseña qué va a cambiar antes de tocar el sistema
 
 - Uso: `homelab plan [--save PATH]`.
 - `--save`: Guarda el plan con sus precondiciones.
@@ -129,7 +129,7 @@ homelab plan --save plan.json
 
 ### `homelab apply`
 
-Aplica o reanuda un plan transaccional
+Aplica los cambios aprobados o continúa una operación interrumpida
 
 - Uso: `homelab apply [--plan PATH] [--resume [OPERATION_ID]]`.
 - `--plan`: Aplica un plan guardado.
@@ -147,7 +147,7 @@ homelab apply --resume latest
 
 ### `homelab operations`
 
-Consulta, reanuda o revierte operaciones
+Consulta trabajos anteriores, continúa uno interrumpido o deshaz cambios
 
 - Uso: `homelab operations ACCIÓN ...`.
 - Subcomandos: `list`, `show`, `resume`, `rollback`.
@@ -166,7 +166,7 @@ homelab operations rollback OP_ID
 
 ### `homelab apps`
 
-Gestiona aplicaciones y funciones opcionales
+Elige aplicaciones y activa solo las funciones que necesitas
 
 - Uso: `homelab apps ACCIÓN ...`.
 - Subcomandos: `select`, `list`, `enabled`, `enable`, `disable`, `features`, `feature`.
@@ -183,7 +183,7 @@ homelab apps enable pihole
 
 ### `homelab versions`
 
-Consulta y fija versiones
+Consulta versiones y elige cuál quieres instalar
 
 - Uso: `homelab versions ACCIÓN ...`.
 - Subcomandos: `list`, `check`, `refresh`, `select`, `set`.
@@ -214,11 +214,59 @@ homelab catalog
 homelab --json catalog
 ```
 
+### `homelab import-compose`
+
+Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecutarla
+
+- Uso: `homelab import-compose [--app-id IMPORT_APP_ID] [--name IMPORT_NAME]
+                              [--description IMPORT_DESCRIPTION]
+                              [--category IMPORT_CATEGORY]
+                              [--homepage IMPORT_HOMEPAGE]
+                              [--access {none,lan,public}]
+                              [--proxy-service IMPORT_PROXY_SERVICE]
+                              [--proxy-port IMPORT_PROXY_PORT]
+                              [--storage RECURSO=local|nas]
+                              [--value VARIABLE=VALOR]
+                              [--image-tag SERVICIO=ETIQUETA]
+                              [--accept-risk CÓDIGO]
+                              [--keep-port SERVICIO:PUERTO/PROTOCOLO]
+                              [--activate] [--allow-http]
+                              [--max-bytes IMPORT_MAX_BYTES]
+                              source`.
+- `source`: URL HTTPS o ruta local del archivo Compose.
+- `--app-id`: Sin descripción adicional.
+- `--name`: Sin descripción adicional.
+- `--description`: Sin descripción adicional.
+- `--category`: Sin descripción adicional; predeterminado: `other`.
+- `--homepage`: Sin descripción adicional.
+- `--access`: Sin descripción adicional; valores: `none`, `lan`, `public`.
+- `--proxy-service`: Sin descripción adicional.
+- `--proxy-port`: Sin descripción adicional.
+- `--storage`: Sin descripción adicional; predeterminado: `[]`.
+- `--value`: Sin descripción adicional; predeterminado: `[]`.
+- `--image-tag`: Sin descripción adicional; predeterminado: `[]`.
+- `--accept-risk`: Sin descripción adicional; predeterminado: `[]`.
+- `--keep-port`: Sin descripción adicional; predeterminado: `[]`.
+- `--activate`: Deja el módulo visible en el catálogo tras generarlo.
+- `--allow-http`: Permite HTTP sin cifrar; no recomendado.
+- `--max-bytes`: Sin descripción adicional; predeterminado: `2097152`.
+- Modifica el sistema: sí.
+- Requiere privilegios elevados: no.
+- Códigos de salida: 0, 1.
+- Alias: `import-app`.
+
+Ejemplos:
+
+```bash
+homelab import-compose https://ejemplo/compose.yaml
+homelab import-compose ./compose.yaml --dry-run
+```
+
 ## Configuración
 
 ### `homelab storage`
 
-Configura almacenamiento local, NAS o híbrido
+Decide qué guardar en el SSD y qué guardar en el NAS
 
 - Uso: `homelab storage`.
 - Modifica el sistema: sí.
@@ -282,7 +330,7 @@ homelab nas
 
 ### `homelab domains`
 
-Configura y reconcilia DNS, certificados y proxy hosts
+Prepara nombres locales, certificados y accesos mediante Nginx Proxy Manager
 
 - Uso: `homelab domains [--configure]`.
 - `--configure`: Configura dominios antes de reconciliar.
@@ -348,7 +396,7 @@ homelab stop
 
 ### `homelab backup`
 
-Crea o inicializa backups
+Crea copias de seguridad o prepara su destino
 
 - Uso: `homelab backup [--init] [app_id]`.
 - `app_id`: Aplicación concreta; por defecto, todas las activas.
@@ -366,7 +414,7 @@ homelab backup pihole
 
 ### `homelab restore`
 
-Verifica o restaura un backup
+Comprueba una copia de seguridad o recupera tus datos
 
 - Uso: `homelab restore [--verify-only] app_id source`.
 - `app_id`: Sin descripción adicional.
@@ -382,11 +430,11 @@ Ejemplos:
 homelab restore pihole /ruta/backup
 ```
 
-## Runtime permanente
+## Instalación permanente
 
 ### `homelab timers`
 
-Instala servicios y temporizadores systemd
+Activa las copias, actualizaciones y comprobaciones automáticas
 
 - Uso: `homelab timers`.
 - Modifica el sistema: sí.
@@ -401,7 +449,7 @@ homelab timers
 
 ### `homelab self`
 
-Gestiona el runtime permanente versionado
+Instala, comprueba o recupera la versión permanente de HomeLab
 
 - Uso: `homelab self ACCIÓN ...`.
 - Subcomandos: `install`, `update`, `status`, `rollback`, `verify`, `prune`.

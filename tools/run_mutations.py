@@ -73,6 +73,16 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation("uow-stack-order", "src/homelab/db/unit_of_work.py", "        if not self._stack or self._stack[-1] != token:\n", "        if not self._stack and self._stack[-1] != token:\n"),
     Mutation("planner-version-direction", "src/homelab/planning/planner.py", '            return "upgrade" if compare_versions(target, current.version) > 0 else "downgrade"\n', '            return "upgrade" if compare_versions(target, current.version) < 0 else "downgrade"\n'),
     Mutation("planner-checksum", "src/homelab/planning/planner.py", "        if current.module_checksum != desired_checksum:\n", "        if current.module_checksum == desired_checksum:\n"),
+    Mutation("import-source-https", "src/homelab/importer/source.py", "        if parsed.scheme not in allowed_schemes:\n", "        if parsed.scheme in allowed_schemes:\n"),
+    Mutation("import-source-public-address", "src/homelab/importer/source.py", "        if not addresses or not all(_is_public(address) for address in addresses):\n", "        if not addresses and not all(_is_public(address) for address in addresses):\n"),
+    Mutation("import-source-size", "src/homelab/importer/source.py", "                    if total > maximum_bytes:\n", "                    if total < maximum_bytes:\n"),
+    Mutation("import-parser-alias-limit", "src/homelab/importer/parser.py", "    if len(_ANCHOR_RE.findall(content)) + len(_ALIAS_RE.findall(content)) > 100:\n", "    if len(_ANCHOR_RE.findall(content)) + len(_ALIAS_RE.findall(content)) > 1000:\n"),
+    Mutation("import-analyzer-privileged", "src/homelab/importer/analyzer.py", "    if bool(service.get(\"privileged\", False)):\n", "    if not bool(service.get(\"privileged\", False)):\n"),
+    Mutation("import-analyzer-host-mount", "src/homelab/importer/analyzer.py", "        if \"docker.sock\" in mount_source or _blocked_host_source(mount_source):\n", "        if \"docker.sock\" not in mount_source and not _blocked_host_source(mount_source):\n"),
+    Mutation("import-wizard-database-local", "src/homelab/importer/wizard.py", "            if item.resource_class == \"database\":\n", "            if item.resource_class != \"database\":\n"),
+    Mutation("import-generator-image-latest", "src/homelab/importer/generator.py", "    if resolved[colon + 1 :].lower() == \"latest\":\n", "    if resolved[colon + 1 :].lower() != \"latest\":\n"),
+    Mutation("import-generator-no-new-privileges", "src/homelab/importer/generator.py", '    service["security_opt"] = [*security_options, "no-new-privileges:true"]\n', '    service["security_opt"] = [*security_options, "no-new-privileges:false"]\n'),
+    Mutation("import-generator-existing-destination", "src/homelab/importer/generator.py", "        if destination.exists():\n", "        if not destination.exists():\n"),
 )
 
 
@@ -122,6 +132,11 @@ def run_mutation(mutation: Mutation, timeout: int) -> dict[str, object]:
                 "tests/python/test_new_application_layers.py",
                 "tests/python/test_refactorization_core.py",
             ],
+            "src/homelab/importer/source.py": ["tests/python/test_import_compose.py"],
+            "src/homelab/importer/parser.py": ["tests/python/test_import_compose.py"],
+            "src/homelab/importer/analyzer.py": ["tests/python/test_import_compose.py"],
+            "src/homelab/importer/wizard.py": ["tests/python/test_import_compose.py"],
+            "src/homelab/importer/generator.py": ["tests/python/test_import_compose.py"],
         }
         command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests_by_area[mutation.path]]
         process = subprocess.Popen(
@@ -184,6 +199,11 @@ def main() -> int:
             "src/homelab/config_migrations.py",
             "src/homelab/db/unit_of_work.py",
             "src/homelab/planning/planner.py",
+            "src/homelab/importer/source.py",
+            "src/homelab/importer/parser.py",
+            "src/homelab/importer/analyzer.py",
+            "src/homelab/importer/wizard.py",
+            "src/homelab/importer/generator.py",
         ],
         "total": len(results),
         "killed": killed,

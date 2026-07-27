@@ -26,7 +26,7 @@ Usa `--dry-run` para ver comandos sin aplicarlos, `--json` para un documento pro
 ## Flujo recomendado
 
 1. `homelab status`
-2. `homelab doctor preflight`
+2. `homelab doctor preflight` - revisión rápida antes de cambiar nada
 3. `homelab ip`
 4. `homelab nas` o seleccionar almacenamiento local
 5. `homelab apps select`
@@ -107,6 +107,14 @@ Valores predeterminados:
 ## Configuración avanzada
 
 `homelab config` permite leer, modificar, restaurar, comparar, validar, editar, exportar e importar. Consulta [Configuración](CONFIGURATION.md) para el tipado estricto y el modo `--dry-run`.
+
+## Incorporar una aplicación desde un Docker Compose
+
+```bash
+homelab import-compose URL_HTTPS
+```
+
+HomeLab descarga el archivo con límites, lo lee sin ejecutarlo, muestra bloqueos y avisos, pregunta dónde guardar los datos y prepara un módulo en borrador. No se inicia ningún contenedor durante el estudio. Consulta [Importación asistida](IMPORTACION-ASISTIDA-COMPOSE.md).
 
 ## TUI opcional
 

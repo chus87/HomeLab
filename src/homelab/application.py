@@ -14,6 +14,7 @@ from .use_cases import (
     DoctorUseCase,
     DomainsUseCase,
     LifecycleUseCase,
+    ImportComposeUseCase,
     OperationsUseCase,
     PlanUseCase,
     StatusUseCase,
@@ -37,5 +38,6 @@ class HomelabApplication:
     applications: ApplicationManagementUseCase
     domains: DomainsUseCase
     runtime: RuntimeUseCases
+    import_compose: ImportComposeUseCase
     executor_factory: Callable[[], ApplicationExecutor]
     domain_manager_factory: Callable[[], DomainManager]

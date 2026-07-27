@@ -2,7 +2,33 @@
 
 Todos los cambios relevantes del proyecto se documentan en este archivo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto utiliza versionado semántico.
 
-## [Unreleased] - 2026-07-25
+## [Unreleased]
+
+## [5.0.0] - 2026-07-26
+
+### Añadido
+
+- Importador asistido de Docker Compose externos mediante URL HTTPS o archivo local.
+- Descarga por streaming con límites, validación de red pública, redirecciones controladas y SHA-256.
+- Parser YAML limitado en tamaño, profundidad, nodos, anclas y tipos.
+- Análisis estático de montajes, puertos, secretos, imágenes, namespaces, dispositivos, capacidades y archivos externos.
+- Transformación de volúmenes Docker en bind mounts administrados, redes aisladas, logging rotativo y `no-new-privileges`.
+- Clasificación automática SSD/NAS con bases de datos y cachés forzadas a almacenamiento local.
+- Informes `IMPORT_REPORT.md` y `IMPORT_REPORT.json`.
+- Manual sencillo para personas no técnicas y documentación técnica del modelo de confianza.
+
+### Cambiado
+
+- Textos del menú, ayuda y asistente más cercanos y fáciles de entender.
+- La categoría «runtime permanente» pasa a mostrarse como «instalación permanente».
+- La salida JSON y los códigos técnicos permanecen estables para automatización.
+
+### Seguridad
+
+- El importador no ejecuta Docker ni `docker compose config` sobre material remoto no revisado.
+- Se bloquean `include`, `extends`, builds, ficheros externos, rutas sensibles, socket/API de Docker, modo privilegiado, dispositivos, GPU, namespaces especiales, `volumes_from` y runtimes personalizados.
+- Las etiquetas y enlaces heredados se eliminan del módulo generado.
+
 
 ### Añadido
 

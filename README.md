@@ -1,8 +1,8 @@
-# Homelab Installer 4.1
+# HomeLab 5
 
 Instalador modular para desplegar y mantener aplicaciones domésticas con Docker Compose en Ubuntu Server.
 
-La versión 4 utiliza un **núcleo Python transaccional**, un lanzador Bash mínimo y módulos declarativos independientes. Puede trabajar con almacenamiento local o con NAS NFS/SMB, crear dominios locales, Proxy Hosts, certificados, backups y tareas programadas.
+HomeLab utiliza un **núcleo Python transaccional**, un lanzador Bash mínimo y módulos declarativos independientes. Puede trabajar con almacenamiento local o con NAS NFS/SMB, crear dominios locales, Proxy Hosts, certificados, backups y tareas programadas.
 
 ## Aplicaciones incluidas
 
@@ -20,8 +20,8 @@ Las aplicaciones se seleccionan individualmente. Añadir una nueva aplicación c
 ## Inicio rápido
 
 ```bash
-unzip homelab-installer-4.1.0.zip
-cd homelab-installer-4.1.0
+unzip HomeLab-5.0.0.zip
+cd HomeLab-5.0.0
 chmod +x homelab
 ./homelab validate
 ./homelab guided
@@ -45,7 +45,9 @@ Ejecuta `homelab` como usuario normal, sin `sudo`.
 - Vigilancia del NAS y arranque ordenado.
 - Runtime versionado en `/opt/homelab-installer/releases/`.
 - Dependencias con hashes, acciones fijadas por SHA, SBOM CycloneDX/SPDX y procedencia verificable.
-- Migración automática desde Homelab Installer 3.1.
+- Migración automática desde HomeLab Installer 3.1.
+- Importación asistida de Docker Compose externos, siempre con análisis previo y sin ejecutar contenedores durante el estudio.
+- Mensajes y preguntas más sencillos, con explicaciones sobre las consecuencias de cada decisión.
 
 ## Comandos principales
 
@@ -53,6 +55,7 @@ Ejecuta `homelab` como usuario normal, sin `sudo`.
 homelab menu
 homelab guided
 homelab catalog
+homelab import-compose https://ejemplo/compose.yaml
 homelab apps list
 homelab apps enable immich nextcloud
 homelab versions check
@@ -98,6 +101,8 @@ NAS/dockers/backups/                    backups, si existe NAS
 - [Planes e historial de operaciones](docs/OPERATIONS.md)
 - [Migración desde 3.1](docs/MIGRATION-3.1-TO-4.0.md)
 - [Contrato de módulos](docs/MODULE-SPEC.md)
+- [Importar un Docker Compose externo](docs/IMPORTACION-ASISTIDA-COMPOSE.md)
+- [Manual sencillo para personas no técnicas](docs/MANUAL-PARA-PERSONAS-NO-TECNICAS.md)
 - [Añadir una aplicación](docs/ADDING-APPLICATION.md)
 - [Almacenamiento](docs/STORAGE.md)
 - [Versiones](docs/VERSIONS.md)
@@ -122,7 +127,7 @@ La validación ejecuta sintaxis Bash/Python, esquemas, catálogo, higiene del á
 
 ## Limitación
 
-Las pruebas automatizadas no sustituyen una instalación real contra el NAS, router, DuckDNS y Nginx Proxy Manager del usuario. Después del primer despliegue ejecuta:
+Las pruebas automatizadas no sustituyen una comprobación real contra el NAS, DuckDNS y Nginx Proxy Manager del usuario. Después del primer despliegue ejecuta:
 
 ```bash
 homelab doctor

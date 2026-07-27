@@ -15,7 +15,7 @@ class CommandCategory(StrEnum):
     DOMAINS = "dominios"
     DIAGNOSTICS = "diagnóstico"
     MAINTENANCE = "mantenimiento"
-    RUNTIME = "runtime permanente"
+    RUNTIME = "instalación permanente"
     DEVELOPMENT = "desarrollo"
     INTERFACE = "interfaces"
     INTERNAL = "interno"
@@ -191,6 +191,26 @@ def _scaffold(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--recommended", default="0.1.0")
 
 
+
+def _import_compose(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("source", help="URL HTTPS o ruta local del archivo Compose")
+    parser.add_argument("--app-id", dest="import_app_id")
+    parser.add_argument("--name", dest="import_name")
+    parser.add_argument("--description", dest="import_description")
+    parser.add_argument("--category", dest="import_category", default="other")
+    parser.add_argument("--homepage", dest="import_homepage")
+    parser.add_argument("--access", dest="import_access", choices=["none", "lan", "public"])
+    parser.add_argument("--proxy-service", dest="import_proxy_service")
+    parser.add_argument("--proxy-port", dest="import_proxy_port", type=int)
+    parser.add_argument("--storage", dest="import_storage", action="append", default=[], metavar="RECURSO=local|nas")
+    parser.add_argument("--value", dest="import_value", action="append", default=[], metavar="VARIABLE=VALOR")
+    parser.add_argument("--image-tag", dest="import_image_tag", action="append", default=[], metavar="SERVICIO=ETIQUETA")
+    parser.add_argument("--accept-risk", dest="import_accept_risk", action="append", default=[], metavar="CÓDIGO")
+    parser.add_argument("--keep-port", dest="import_keep_port", action="append", default=[], metavar="SERVICIO:PUERTO/PROTOCOLO")
+    parser.add_argument("--activate", dest="import_activate", action="store_true", help="Deja el módulo visible en el catálogo tras generarlo")
+    parser.add_argument("--allow-http", dest="import_allow_http", action="store_true", help="Permite HTTP sin cifrar; no recomendado")
+    parser.add_argument("--max-bytes", dest="import_max_bytes", type=int, default=2 * 1024 * 1024)
+
 def _self(parser: argparse.ArgumentParser) -> None:
     sub = parser.add_subparsers(dest="self_action", metavar="ACCIÓN")
     for action, description in (
@@ -217,31 +237,32 @@ _COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("menu", "Abre el menú interactivo por categorías", CommandCategory.INTERFACE, _noop, interactive=True, examples=("homelab menu",)),
     CommandSpec("guided", "Ejecuta el asistente guiado de instalación", CommandCategory.INSTALLATION, _noop, interactive=True, destructive=True, examples=("homelab guided",)),
     CommandSpec("status", "Resumen rápido del estado del sistema", CommandCategory.DIAGNOSTICS, _status, examples=("homelab status", "homelab --json status"), exit_codes=(0, 1, 2, 3, 4)),
-    CommandSpec("doctor", "Diagnóstico detallado con causas y recomendaciones", CommandCategory.DIAGNOSTICS, _doctor, examples=("homelab doctor preflight", "homelab doctor full"), exit_codes=(0, 1, 2, 3, 4)),
-    CommandSpec("plan", "Calcula el plan de cambios sin aplicarlo", CommandCategory.OPERATIONS, _plan, examples=("homelab plan", "homelab plan --save plan.json")),
-    CommandSpec("apply", "Aplica o reanuda un plan transaccional", CommandCategory.OPERATIONS, _apply, destructive=True, examples=("homelab apply", "homelab apply --resume latest"), exit_codes=(0, 1, 3, 5, 6, 8, 75)),
-    CommandSpec("operations", "Consulta, reanuda o revierte operaciones", CommandCategory.OPERATIONS, _operations, destructive=True, examples=("homelab operations list", "homelab operations rollback OP_ID")),
-    CommandSpec("apps", "Gestiona aplicaciones y funciones opcionales", CommandCategory.APPLICATIONS, _apps, destructive=True, examples=("homelab apps list", "homelab apps enable pihole")),
-    CommandSpec("versions", "Consulta y fija versiones", CommandCategory.APPLICATIONS, _versions, destructive=True, examples=("homelab versions check", "homelab versions set pihole 2026.01")),
+    CommandSpec("doctor", "Revisa el sistema con detalle y explica cómo resolver cada problema", CommandCategory.DIAGNOSTICS, _doctor, examples=("homelab doctor preflight", "homelab doctor full"), exit_codes=(0, 1, 2, 3, 4)),
+    CommandSpec("plan", "Te enseña qué va a cambiar antes de tocar el sistema", CommandCategory.OPERATIONS, _plan, examples=("homelab plan", "homelab plan --save plan.json")),
+    CommandSpec("apply", "Aplica los cambios aprobados o continúa una operación interrumpida", CommandCategory.OPERATIONS, _apply, destructive=True, examples=("homelab apply", "homelab apply --resume latest"), exit_codes=(0, 1, 3, 5, 6, 8, 75)),
+    CommandSpec("operations", "Consulta trabajos anteriores, continúa uno interrumpido o deshaz cambios", CommandCategory.OPERATIONS, _operations, destructive=True, examples=("homelab operations list", "homelab operations rollback OP_ID")),
+    CommandSpec("apps", "Elige aplicaciones y activa solo las funciones que necesitas", CommandCategory.APPLICATIONS, _apps, destructive=True, examples=("homelab apps list", "homelab apps enable pihole")),
+    CommandSpec("versions", "Consulta versiones y elige cuál quieres instalar", CommandCategory.APPLICATIONS, _versions, destructive=True, examples=("homelab versions check", "homelab versions set pihole 2026.01")),
     CommandSpec("catalog", "Muestra el catálogo validado", CommandCategory.APPLICATIONS, _noop, examples=("homelab catalog", "homelab --json catalog")),
-    CommandSpec("storage", "Configura almacenamiento local, NAS o híbrido", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, examples=("homelab storage",)),
+    CommandSpec("storage", "Decide qué guardar en el SSD y qué guardar en el NAS", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, examples=("homelab storage",)),
     CommandSpec("config", "Lee, valida, compara, importa y modifica configuración", CommandCategory.CONFIGURATION, _config, destructive=True, examples=("homelab config get storage.mode", "homelab config set storage.mode hybrid")),
     CommandSpec("ip", "Ejecuta el asistente de red", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, requires_root=True, examples=("homelab ip",)),
     CommandSpec("nas", "Ejecuta el asistente de montaje NAS", CommandCategory.CONFIGURATION, _noop, interactive=True, destructive=True, requires_root=True, examples=("homelab nas",)),
-    CommandSpec("domains", "Configura y reconcilia DNS, certificados y proxy hosts", CommandCategory.DOMAINS, _domains, destructive=True, examples=("homelab domains", "homelab domains --configure")),
+    CommandSpec("domains", "Prepara nombres locales, certificados y accesos mediante Nginx Proxy Manager", CommandCategory.DOMAINS, _domains, destructive=True, examples=("homelab domains", "homelab domains --configure")),
     CommandSpec("pull", "Descarga las imágenes seleccionadas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("homelab pull",)),
     CommandSpec("start", "Arranca las aplicaciones seleccionadas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("homelab start",)),
     CommandSpec("stop", "Detiene las aplicaciones instaladas", CommandCategory.MAINTENANCE, _noop, destructive=True, examples=("homelab stop",)),
-    CommandSpec("backup", "Crea o inicializa backups", CommandCategory.BACKUPS, _backup, destructive=True, examples=("homelab backup", "homelab backup pihole")),
-    CommandSpec("restore", "Verifica o restaura un backup", CommandCategory.BACKUPS, _restore, destructive=True, examples=("homelab restore pihole /ruta/backup",)),
-    CommandSpec("timers", "Instala servicios y temporizadores systemd", CommandCategory.RUNTIME, _noop, destructive=True, requires_root=True, examples=("homelab timers",)),
-    CommandSpec("self", "Gestiona el runtime permanente versionado", CommandCategory.RUNTIME, _self, aliases=("install-self",), destructive=True, requires_root=True, examples=("homelab self status", "homelab self rollback")),
+    CommandSpec("backup", "Crea copias de seguridad o prepara su destino", CommandCategory.BACKUPS, _backup, destructive=True, examples=("homelab backup", "homelab backup pihole")),
+    CommandSpec("restore", "Comprueba una copia de seguridad o recupera tus datos", CommandCategory.BACKUPS, _restore, destructive=True, examples=("homelab restore pihole /ruta/backup",)),
+    CommandSpec("timers", "Activa las copias, actualizaciones y comprobaciones automáticas", CommandCategory.RUNTIME, _noop, destructive=True, requires_root=True, examples=("homelab timers",)),
+    CommandSpec("self", "Instala, comprueba o recupera la versión permanente de HomeLab", CommandCategory.RUNTIME, _self, aliases=("install-self",), destructive=True, requires_root=True, examples=("homelab self status", "homelab self rollback")),
     CommandSpec("tui", "Abre la interfaz avanzada opcional", CommandCategory.INTERFACE, _noop, interactive=True, examples=("homelab tui",)),
     CommandSpec("autocomplete", "Genera autocompletado desde el registro de comandos", CommandCategory.INTERFACE, _autocomplete, examples=("homelab autocomplete bash",)),
     CommandSpec("validate", "Ejecuta las validaciones del repositorio", CommandCategory.DEVELOPMENT, _validate, examples=("homelab validate fast",)),
     CommandSpec("validate-app", "Valida un módulo de aplicación", CommandCategory.DEVELOPMENT, _validate_app, examples=("homelab validate-app pihole",)),
     CommandSpec("test-app", "Prueba un módulo en un perfil simulado", CommandCategory.DEVELOPMENT, _test_app, examples=("homelab test-app pihole local",)),
     CommandSpec("scaffold", "Crea un módulo desde una plantilla", CommandCategory.DEVELOPMENT, _scaffold, destructive=True, examples=("homelab scaffold demo web-simple",)),
+    CommandSpec("import-compose", "Estudia un Docker Compose externo y prepara una aplicación revisable, sin ejecutarla", CommandCategory.APPLICATIONS, _import_compose, aliases=("import-app",), interactive=True, destructive=True, examples=("homelab import-compose https://ejemplo/compose.yaml", "homelab import-compose ./compose.yaml --dry-run")),
     CommandSpec("docs", "Regenera la documentación derivada", CommandCategory.DEVELOPMENT, _noop, destructive=True, examples=("homelab docs",)),
     CommandSpec("internal", "Acciones internas de systemd", CommandCategory.INTERNAL, _internal, destructive=True, requires_root=True, hidden=True),
 )

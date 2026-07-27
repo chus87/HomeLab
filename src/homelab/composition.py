@@ -9,6 +9,7 @@ from .doctor import Doctor
 from .operations.apply import ApplicationExecutor
 from .operations.domains import DomainManager
 from .operations.history import OperationCoordinator
+from .importer import ImportComposeService
 from .planning import Planner
 from .prompts import default_prompt
 from .self_runtime import RuntimeManager
@@ -23,6 +24,7 @@ from .use_cases import (
     DoctorUseCase,
     DomainsUseCase,
     LifecycleUseCase,
+    ImportComposeUseCase,
     OperationsUseCase,
     PlanUseCase,
     StatusUseCase,
@@ -179,6 +181,12 @@ def build_application(runtime: Runtime) -> HomelabApplication:
             is_proxy_installed=lambda: runtime.state.installed_application("nginx-proxy-manager") is not None,
         ),
         runtime=RuntimeUseCases(runtime_manager_factory, systemd_factory),
+        import_compose=ImportComposeUseCase(
+            ImportComposeService(
+                apps_dir=runtime.context.source_root / "apps",
+                cache_dir=runtime.context.paths.cache_dir / "imports",
+            )
+        ),
         executor_factory=executor_factory,
         domain_manager_factory=domain_manager_factory,
     )

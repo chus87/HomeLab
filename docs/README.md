@@ -5,6 +5,8 @@
 - [Inicio rápido](QUICKSTART.md)
 - [Manual](MANUAL.md)
 - [Guía de usuario](USER-GUIDE.md)
+- [Manual sencillo para personas no técnicas](MANUAL-PARA-PERSONAS-NO-TECNICAS.md)
+- [Importación asistida de Docker Compose](IMPORTACION-ASISTIDA-COMPOSE.md)
 - [Referencia de comandos](COMMAND-REFERENCE.md)
 - [Configuración](CONFIGURATION.md)
 - [Salida JSON](JSON-OUTPUT.md)

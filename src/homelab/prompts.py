@@ -48,7 +48,7 @@ class ConsolePrompt:
 
     def select(self, question: str, options: Sequence[PromptOption], default: str = "") -> str:
         if not options:
-            raise ValidationError("La selección no contiene opciones")
+            raise ValidationError("No hay ninguna opción disponible para elegir")
         by_value = {option.value: option for option in options}
         while True:
             print(question)
@@ -60,7 +60,7 @@ class ConsolePrompt:
                 return raw
             if raw.isdigit() and 1 <= int(raw) <= len(options):
                 return options[int(raw) - 1].value
-            print("Opción no válida", file=sys.stderr)
+            print("No he entendido esa opción. Opción no válida; prueba con el número o el nombre mostrado.", file=sys.stderr)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,13 +74,13 @@ class NonInteractivePrompt:
         return default
 
     def secret(self, question: str) -> str:
-        raise CancelledError(f"No se puede solicitar un secreto en modo no interactivo: {question}")
+        raise CancelledError(f"Necesito pedir un dato secreto, pero este modo no permite preguntas: {question}")
 
     def select(self, _question: str, options: Sequence[PromptOption], default: str = "") -> str:
         if default:
             return default
         if not options:
-            raise ValidationError("La selección no contiene opciones")
+            raise ValidationError("No hay ninguna opción disponible para elegir")
         return options[0].value
 
 

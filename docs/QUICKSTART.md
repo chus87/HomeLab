@@ -3,8 +3,8 @@
 ## 1. Preparar el paquete
 
 ```bash
-unzip homelab-installer-4.1.0.zip
-cd homelab-installer-4.1.0
+unzip HomeLab-5.0.0.zip
+cd HomeLab-5.0.0
 chmod +x homelab
 ./homelab validate
 ```

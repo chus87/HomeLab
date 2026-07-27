@@ -1,4 +1,4 @@
-# Manual de Homelab Installer 4.1
+# Manual de HomeLab 5
 
 ## 1. Qué es
 
@@ -11,8 +11,8 @@ Nginx Proxy Manager, Pi-hole, Home Assistant, OmniTools, LubeLogger, Stirling-PD
 ## 3. Primera ejecución
 
 ```bash
-unzip homelab-installer-4.1.0.zip
-cd homelab-installer-4.1.0
+unzip HomeLab-5.0.0.zip
+cd HomeLab-5.0.0
 chmod +x homelab
 ./homelab validate
 ./homelab guided

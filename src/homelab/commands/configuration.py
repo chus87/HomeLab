@@ -41,14 +41,14 @@ def configure_storage(runtime: Runtime, port: PromptPort | None = None) -> dict[
         storage = runtime.storage.configure_automatic()
     else:
         mounts = runtime.storage.network_mounts()
-        runtime.ui.header("ALMACENAMIENTO")
-        runtime.ui.print("1) Automático: NAS para datos grandes si existe; local en caso contrario")
-        runtime.ui.print("2) Todo local")
-        runtime.ui.print("3) Híbrido con NAS")
-        choice = _text(runtime, port, "Modo", "1")
+        runtime.ui.header("Dónde quieres guardar tus datos")
+        runtime.ui.print("1) Recomendado: usar el NAS para archivos grandes y el SSD para bases de datos")
+        runtime.ui.print("2) Guardarlo todo en el SSD del servidor")
+        runtime.ui.print("3) Elegir un uso híbrido con el NAS")
+        choice = _text(runtime, port, "Elige una opción", "1")
         mode = {"1": "auto", "2": "local", "3": "hybrid"}.get(choice, "auto")
         if mode == "hybrid" and not mounts:
-            if _confirm(runtime, port, "No hay NAS montado. ¿Ejecutar el asistente de montaje?", True):
+            if _confirm(runtime, port, "Todavía no veo el NAS montado. ¿Quieres que abra ahora el asistente de montaje?", True):
                 runtime.runner.run(
                     [str(runtime.context.source_root / "system/mount-nas.sh")],
                     capture=False,
@@ -56,7 +56,7 @@ def configure_storage(runtime: Runtime, port: PromptPort | None = None) -> dict[
                 )
                 mounts = runtime.storage.network_mounts()
             if not mounts:
-                raise ConfigurationError("No hay ningún NAS montado")
+                raise ConfigurationError("No he encontrado ningún NAS montado. Revisa el montaje y vuelve a intentarlo.")
         storage = runtime.settings.storage.to_mapping()
         storage["mode"] = mode
         storage["pinned"] = False
@@ -64,7 +64,7 @@ def configure_storage(runtime: Runtime, port: PromptPort | None = None) -> dict[
 
     runtime.application.configuration_session.set_storage(storage)
     runtime.ui.ok(
-        f"Backend fijado: {storage['active_backend']}; backups: {storage['backup_root']}"
+        f"Listo. Usaré {storage['active_backend']} como almacenamiento principal y guardaré los backups en {storage['backup_root']}"
     )
     return storage
 
@@ -75,23 +75,23 @@ def cmd_storage(runtime: Runtime, _args: argparse.Namespace) -> int:
 
 def configure_backup(runtime: Runtime, port: PromptPort | None = None) -> None:
     current = runtime.settings.backup
-    backend = _text(runtime, port, "Backend de backups (filesystem/restic)", current.backend).lower()
+    backend = _text(runtime, port, "¿Qué sistema quieres usar para las copias? (filesystem/restic)", current.backend).lower()
     if backend not in {"filesystem", "restic"}:
         raise ValidationError("Backend de backup no válido")
     repository = current.restic_repository
     password_file = current.restic_password_file
     if backend == "restic":
         repository = _text(runtime, port,
-            "Repositorio Restic",
+            "¿Dónde está o estará el repositorio de Restic?",
             repository or str(Path(runtime.settings.storage.backup_root) / "restic"),
         )
         password_file = _text(runtime, port,
-            "Fichero de contraseña Restic",
+            "¿Dónde quieres guardar la contraseña de Restic?",
             password_file or str(runtime.context.paths.secrets_dir / "restic-password"),
         )
         path = Path(password_file)
         if not path.exists():
-            password = _secret(runtime, port, "Contraseña nueva de Restic")
+            password = _secret(runtime, port, "Escribe una contraseña nueva para Restic")
             if not password:
                 raise ConfigurationError("La contraseña Restic no puede quedar vacía")
             if "\n" in password or "\r" in password:
@@ -108,7 +108,7 @@ def configure_backup(runtime: Runtime, port: PromptPort | None = None) -> None:
 def configure_domains(runtime: Runtime, port: PromptPort | None = None) -> None:
     ensure_admin(runtime) if port is None else ensure_admin(runtime, port)
     base = _text(runtime, port,
-        "Dominio base DuckDNS (vacío = sin automatizar certificado)",
+        "¿Qué dominio base de DuckDNS quieres usar? Déjalo vacío si no quieres acceso desde Internet",
         runtime.settings.duckdns.base_domain,
     )
     if base:
@@ -121,12 +121,12 @@ def configure_domains(runtime: Runtime, port: PromptPort | None = None) -> None:
             continue
         item = runtime.settings.application(app_id)
         proposed = item.domain or (f"{module.dns_prefix}.{base}" if base else "")
-        domain = _text(runtime, port, f"{module.name} - dominio (vacío = omitir)", proposed)
+        domain = _text(runtime, port, f"Nombre de acceso para {module.name} (déjalo vacío si no quieres publicarla)", proposed)
         access: AccessMode = "none"
         if domain:
             domain = validate_domain(domain)
             raw = _text(runtime, port,
-                "Acceso P=público, L=LAN, N=no publicar",
+                "Acceso: escribe LAN, PUBLIC o NONE",
                 item.access or module.proxy.default_access,
             ).lower()
             normalized = {
@@ -138,7 +138,7 @@ def configure_domains(runtime: Runtime, port: PromptPort | None = None) -> None:
                 "none": "none",
             }.get(raw)
             if normalized is None:
-                raise ValidationError("Nivel de acceso no válido")
+                raise ValidationError("No he entendido el tipo de acceso. Usa LAN, PUBLIC o NONE.")
             access = cast(AccessMode, normalized)
         runtime.application.configuration_session.set_application_domain(
             app_id=app_id,

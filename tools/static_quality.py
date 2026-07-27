@@ -27,6 +27,7 @@ ALLOWED_BASE_EXCEPTION = {
     Path("src/homelab/process_execution.py"),
     Path("src/homelab/operations/history.py"),
     Path("src/homelab/operations/restore.py"),
+    Path("src/homelab/importer/generator.py"),
     Path("src/homelab/db/connection.py"),
     Path("src/homelab/commands/development.py"),
 }

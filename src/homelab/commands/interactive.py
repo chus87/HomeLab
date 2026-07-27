@@ -10,6 +10,7 @@ from .. import __version__
 from ..atomic import atomic_write_json
 from ..command_registry import command_spec
 from ..errors import ConfigurationError, HomelabError, ValidationError
+from ..importer import AccessMode as ImportAccessMode, ComposeAnalysis, ImportRequest, RiskLevel
 from ..prompts import ConsolePrompt, PromptOption, PromptPort
 from ..runtime import Runtime
 from ..use_cases import ApplyRequest, DoctorRequest, OperationsRequest, PlanRequest
@@ -201,7 +202,7 @@ class InteractiveActions:
             ),
         )
         raw = self.prompt.text(
-            "Números/rangos (1,3-5), A=todas, N=ninguna, Enter=mantener"
+            "Escribe números o rangos (por ejemplo 1,3-5), A para todas, N para ninguna o Enter para mantener"
         )
         selection = parse_selection(raw, len(active))
         if selection is None:
@@ -210,7 +211,7 @@ class InteractiveActions:
         _ui_message(
             self.runtime,
             "ok",
-            "Selección guardada: " + (", ".join(result.selected_ids) or "ninguna"),
+            "Perfecto. He guardado esta selección: " + (", ".join(result.selected_ids) or "ninguna aplicación"),
         )
 
     def optional_features(self) -> None:
@@ -220,7 +221,7 @@ class InteractiveActions:
             enabled = set(self.runtime.settings.application(app_id).features)
             for feature in module.security.optional_features:
                 desired = self.prompt.confirm(
-                    f"{module.name}: ¿activar {feature}?",
+                    f"{module.name} ofrece la función opcional {feature}. ¿Quieres activarla?",
                     feature in enabled,
                 )
                 if desired != (feature in enabled):
@@ -236,10 +237,10 @@ class InteractiveActions:
             module = self.runtime.catalog.get(app_id)
             current = self.runtime.settings.application(app_id).version
             self.runtime.ui.print(
-                f"\n{module.name}: actual={current}, recomendada={module.versions.recommended}"
+                f"\n{module.name}: tienes seleccionada {current}; la versión recomendada es {module.versions.recommended}"
             )
             raw = self.prompt.text(
-                "Enter=mantener, R=recomendada, L=última, o escribe versión"
+                "Pulsa Enter para mantenerla, R para usar la recomendada, L para consultar la última, o escribe una versión"
             ).strip()
             if not raw:
                 continue
@@ -260,7 +261,7 @@ class InteractiveActions:
         _ui_message(
             self.runtime,
             "ok" if result.applied else "info",
-            "Dominios reconciliados" if result.applied else "NPM no está instalado; no se aplicaron dominios",
+            "Los nombres de acceso, certificados y Proxy Hosts están preparados" if result.applied else "Nginx Proxy Manager todavía no está instalado, así que no he cambiado los dominios",
         )
 
     def plan(self):
@@ -275,46 +276,46 @@ class InteractiveActions:
         _ui_message(
             self.runtime,
             "ok",
-            f"Operación aplicada: {result.operation_id or 'sin cambios'}",
+            f"Los cambios se han aplicado correctamente. Operación: {result.operation_id or 'no había cambios pendientes'}",
         )
 
     def pull(self) -> None:
         selected = self.application.lifecycle.pull()
-        _ui_message(self.runtime, "ok", f"Imágenes descargadas: {', '.join(selected) or 'ninguna'}")
+        _ui_message(self.runtime, "ok", f"Imágenes preparadas: {', '.join(selected) or 'no había ninguna pendiente'}")
 
     def start(self) -> None:
         result = self.application.lifecycle.start()
-        _ui_message(self.runtime, "ok", f"Arrancadas: {', '.join(result.started) or 'ninguna'}")
+        _ui_message(self.runtime, "ok", f"Aplicaciones iniciadas: {', '.join(result.started) or 'ninguna'}")
         if result.skipped_nas:
-            _ui_message(self.runtime, "warning", f"Omitidas por NAS: {', '.join(result.skipped_nas)}")
+            _ui_message(self.runtime, "warning", f"No he iniciado estas aplicaciones porque necesitan el NAS: {', '.join(result.skipped_nas)}")
 
     def stop(self) -> None:
         stopped = self.application.lifecycle.stop()
-        _ui_message(self.runtime, "ok", f"Detenidas: {', '.join(stopped) or 'ninguna'}")
+        _ui_message(self.runtime, "ok", f"Aplicaciones detenidas: {', '.join(stopped) or 'ninguna'}")
 
     def backup(self) -> None:
-        app_id = self.prompt.text("Aplicación concreta (vacío = todas)").strip() or None
+        app_id = self.prompt.text("¿De qué aplicación quieres hacer backup? Déjalo vacío para hacerlas todas").strip() or None
         result = self.application.lifecycle.backup_apps(app_id)
-        _ui_message(self.runtime, "ok", f"Backups creados: {len(result.backups)}")
+        _ui_message(self.runtime, "ok", f"He creado {len(result.backups)} copia(s) de seguridad")
 
     def restore(self) -> None:
-        app_id = self.prompt.text("Aplicación").strip()
-        source = self.prompt.text("Ruta o snapshot").strip()
+        app_id = self.prompt.text("¿Qué aplicación quieres restaurar?").strip()
+        source = self.prompt.text("¿Dónde está la copia que quieres usar?").strip()
         if not app_id or not source:
             raise ValidationError("La restauración requiere aplicación y origen")
-        verify_only = self.prompt.confirm("¿Verificar únicamente?", False)
-        if not verify_only and not self.prompt.confirm("¿Restaurar el backup?", False):
+        verify_only = self.prompt.confirm("¿Quieres comprobar la copia sin restaurar nada?", False)
+        if not verify_only and not self.prompt.confirm("Esto sustituirá los datos actuales. ¿Quieres continuar con la restauración?", False):
             return
         self.application.lifecycle.restore(app_id, source, verify_only=verify_only)
-        _ui_message(self.runtime, "ok", "Backup verificado" if verify_only else "Backup restaurado")
+        _ui_message(self.runtime, "ok", "La copia es válida y no he cambiado ningún dato" if verify_only else "La copia se ha restaurado correctamente")
 
     def timers(self) -> None:
         result = self.application.runtime.install_timers()
-        _ui_message(self.runtime, "ok", f"Runtime y temporizadores instalados: {result.installed_path}")
+        _ui_message(self.runtime, "ok", f"La automatización semanal ha quedado preparada en {result.installed_path}")
 
     def runtime_action(self) -> None:
         action = self.prompt.select(
-            "Acción del runtime",
+            "¿Qué quieres hacer con la instalación permanente de HomeLab?",
             tuple(
                 # Import locally to keep the adapter lightweight.
                 __import__("homelab.prompts", fromlist=["PromptOption"]).PromptOption(value, label)
@@ -340,7 +341,46 @@ class InteractiveActions:
         if result.status is not None:
             self.runtime.ui.table(["Elemento", "Ruta"], result.status.items())
         else:
-            _ui_message(self.runtime, "ok", f"Runtime: {action} completado")
+            _ui_message(self.runtime, "ok", f"Instalación permanente: {action} completado")
+
+    def import_compose(self) -> None:
+        source = self.prompt.text("Pega la URL HTTPS del Docker Compose, o escribe una ruta local").strip()
+        if not source:
+            raise ValidationError("Necesito una URL o una ruta para poder estudiar la aplicación")
+
+        def review(analysis: ComposeAnalysis) -> None:
+            self.runtime.ui.header("Esto es lo que he encontrado")
+            self.runtime.ui.info(
+                f"El archivo contiene {len(analysis.services)} servicios, "
+                f"{len(analysis.storage)} carpetas persistentes y {len(analysis.ports)} puertos."
+            )
+            if analysis.findings:
+                labels = {
+                    RiskLevel.INFO: "Información",
+                    RiskLevel.WARNING: "Conviene revisar",
+                    RiskLevel.BLOCKER: "Necesita estudio manual",
+                }
+                self.runtime.ui.table(
+                    ["Nivel", "Código", "Detalle"],
+                    ((labels[item.level], item.code, item.title) for item in analysis.findings),
+                )
+
+        result = self.application.import_compose.execute(
+            ImportRequest(source=source),
+            prompt=self.prompt,
+            notify=self.runtime.ui.info,
+            review=review,
+            dry_run=self.runtime.context.dry_run,
+        )
+        if self.runtime.context.dry_run:
+            _ui_message(self.runtime, "ok", "El estudio ha terminado y no he escrito ningún archivo")
+        else:
+            _ui_message(self.runtime, "ok", f"He preparado el módulo en {result.module_path}")
+            _ui_message(
+                self.runtime,
+                "info",
+                "No he instalado ningún contenedor. Revisa IMPORT_REPORT.md antes de activarlo.",
+            )
 
     def operations(self) -> None:
         result = self.application.operations.execute(OperationsRequest("list", limit=20))
@@ -381,7 +421,7 @@ class InteractiveActions:
 
     def configuration(self) -> None:
         self.application.configuration_session.validate()
-        _ui_message(self.runtime, "ok", "Configuración válida")
+        _ui_message(self.runtime, "ok", "La configuración está bien y podemos continuar")
 
 
 class GuidedInstaller:
@@ -412,17 +452,17 @@ class GuidedInstaller:
 
     def _execute(self, step: GuidedStep, action: Callable[[], object]) -> None:
         if step.value in self.completed:
-            _ui_message(self.runtime, "info", f"Omitido: {step.value} (ya completado)")
+            _ui_message(self.runtime, "info", f"Ya estaba listo: {step.value}")
             return
-        _ui_message(self.runtime, "info", f"Paso {len(self.completed) + 1}/13: {step.value}")
+        _ui_message(self.runtime, "info", f"Ahora vamos con {step.value} ({len(self.completed) + 1} de 13)")
         action()
         self.completed.append(step.value)
         self._save()
 
     def run(self) -> int:
-        self.runtime.ui.header("INSTALACIÓN GUIADA")
+        self.runtime.ui.header("Vamos a preparar tu HomeLab")
         if self.completed and not self.prompt.confirm(
-            f"Hay una instalación incompleta con {len(self.completed)} pasos. ¿Reanudarla?",
+            f"Veo que dejaste una instalación a medias ({len(self.completed)} pasos completados). ¿Quieres continuar donde lo dejaste?",
             True,
         ):
             self.completed.clear()
@@ -434,14 +474,14 @@ class GuidedInstaller:
         self._execute(
             GuidedStep.NETWORK,
             lambda: self.actions.network()
-            if self.prompt.confirm("¿Revisar o configurar la IP fija?", True)
+            if self.prompt.confirm("¿Quieres que revisemos ahora la IP fija del servidor?", True)
             else None,
         )
         self._execute(GuidedStep.STORAGE, self.actions.storage)
         self._execute(
             GuidedStep.BACKUPS,
             lambda: self.actions.backup_configuration()
-            if self.prompt.confirm("¿Configurar ahora el sistema de backups?", True)
+            if self.prompt.confirm("¿Quieres preparar ahora las copias de seguridad?", True)
             else None,
         )
         self._execute(GuidedStep.APPLICATIONS, self.actions.applications)
@@ -452,19 +492,19 @@ class GuidedInstaller:
         self._execute(
             GuidedStep.APPLY,
             lambda: self.actions.apply()
-            if self.prompt.confirm("¿Aplicar el plan mostrado?", False)
+            if self.prompt.confirm("Ya has visto el resumen. ¿Quieres aplicar estos cambios?", False)
             else None,
         )
         self._execute(
             GuidedStep.TIMERS,
             lambda: self.actions.timers()
-            if self.prompt.confirm("¿Instalar el runtime permanente y los temporizadores?", True)
+            if self.prompt.confirm("¿Quieres activar las tareas automáticas semanales?", True)
             else None,
         )
         self._execute(GuidedStep.FINAL_DIAGNOSIS, lambda: self.actions.doctor(preflight=False))
         if self.state_path is not None:
             self.state_path.unlink(missing_ok=True)
-        _ui_message(self.runtime, "ok", "Instalación guiada finalizada")
+        _ui_message(self.runtime, "ok", "Todo listo. La instalación guiada ha terminado correctamente")
         return 0
 
 
@@ -515,6 +555,7 @@ _MENU_ACTIONS: tuple[MenuAction, ...] = (
     MenuAction("20", "operations", "Historial de operaciones", lambda a: a.operations()),
     MenuAction("21", "config", "Validar configuración", lambda a: a.configuration()),
     MenuAction("22", "nas", "Montar o revisar NAS", lambda a: a.nas()),
+    MenuAction("23", "import-compose", "Incorporar una aplicación desde un Compose", lambda a: a.import_compose()),
 )
 
 
@@ -535,7 +576,7 @@ def _category_menu(
         for index, action in enumerate(available, start=1):
             runtime.ui.print(f" {index}) {action.label}")
         runtime.ui.print(" V) Volver")
-        choice = port.text("Opción").strip().upper()
+        choice = port.text("Elige una opción").strip().upper()
         if choice == "V":
             return
         if choice.isdigit() and 1 <= int(choice) <= len(available):
@@ -550,12 +591,12 @@ def main_menu(runtime: Runtime, prompt: PromptPort | None = None) -> int:
     legacy = {item.legacy_key: item for item in _MENU_ACTIONS}
     categories = tuple(dict.fromkeys(item.category for item in _MENU_ACTIONS))
     while True:
-        runtime.ui.header(f"HOMELAB INSTALLER {__version__}")
-        runtime.ui.print("CATEGORÍAS")
+        runtime.ui.header(f"HomeLab {__version__}")
+        runtime.ui.print("¿Qué te gustaría hacer?")
         for index, category in enumerate(categories, start=1):
             runtime.ui.print(f" C{index}) {category.capitalize()}")
-        runtime.ui.print(" G) Instalación guiada\n Q) Salir")
-        choice = port.text("Opción").strip().upper()
+        runtime.ui.print(" G) Preparar o revisar todo paso a paso\n Q) Salir")
+        choice = port.text("Elige una opción").strip().upper()
         if choice == "Q":
             return 0
         try:
@@ -574,4 +615,4 @@ def main_menu(runtime: Runtime, prompt: PromptPort | None = None) -> int:
         except HomelabError as exc:
             _ui_message(runtime, "error", str(exc))
         if sys.stdin.isatty():
-            port.text("Pulsa Enter para continuar")
+            port.text("Pulsa Enter cuando quieras volver al menú")

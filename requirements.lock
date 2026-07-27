@@ -1,4 +1,4 @@
-# Dependencias runtime exactas y verificadas para Homelab Installer 4.1.0.
+# Dependencias runtime exactas y verificadas para HomeLab 5.0.0.
 # Compatible con CPython 3.11-3.13 en Linux x86_64 y aarch64.
 # Instalar con: pip install --require-hashes --only-binary=:all: --no-deps -r requirements.lock
 anyio==4.13.0 \

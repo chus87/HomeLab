@@ -77,13 +77,13 @@ def ensure_admin(runtime: Runtime, port: PromptPort | None = None) -> None:
     email = runtime.settings.admin.email
     while not valid_email(email):
         if runtime.context.non_interactive:
-            raise ConfigurationError("Configura un correo administrativo real")
-        email = (port.text("Correo administrativo", email) if port else prompt(runtime.context, "Correo administrativo", email)).lower()
+            raise ConfigurationError("Necesito un correo administrativo real antes de continuar")
+        email = (port.text("¿Qué correo quieres usar para avisos y administración?", email) if port else prompt(runtime.context, "¿Qué correo quieres usar para avisos y administración?", email)).lower()
         if not valid_email(email):
-            runtime.ui.warning("Introduce un correo real; no se admiten direcciones de ejemplo")
-    user = port.text("Usuario administrativo", runtime.settings.admin.user) if port else prompt(runtime.context, "Usuario administrativo", runtime.settings.admin.user)
+            runtime.ui.warning("Ese correo parece de ejemplo. Escribe uno real para poder recibir avisos importantes.")
+    user = port.text("¿Qué nombre quieres usar para el usuario administrador?", runtime.settings.admin.user) if port else prompt(runtime.context, "¿Qué nombre quieres usar para el usuario administrador?", runtime.settings.admin.user)
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", user):
-        raise ValidationError("Usuario administrativo no válido")
+        raise ValidationError("El nombre de usuario solo puede contener letras, números, puntos, guiones y guiones bajos")
     runtime.application.configuration_session.set_admin(user=user, email=email)
 
 

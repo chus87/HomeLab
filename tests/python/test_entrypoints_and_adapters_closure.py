@@ -66,7 +66,7 @@ def test_module_version_fallback_and_environment_candidate(tmp_path: Path, monke
     assert homelab._version() == "9.8.7"
     version_file.unlink()
     monkeypatch.setattr(homelab.Path, "is_file", lambda _self: False)
-    assert homelab._version() == "4.1.0"
+    assert homelab._version() == "5.0.0"
 
 
 def test_main_module_raises_system_exit(monkeypatch) -> None:
